@@ -1,0 +1,16 @@
+{
+  "name": "html-to-figma-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Figma plugin that imports a rendered web page (via the html-to-figma backend) as editable Figma layers.",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.100.0",
+    "esbuild": "^0.21.0",
+    "typescript": "^5.4.0"
+  }
+}
