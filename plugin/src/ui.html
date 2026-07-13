@@ -1,0 +1,83 @@
+<!-- UI shell. build.mjs inlines the bundled ui.ts into the placeholder script. -->
+<div id="app">
+  <h1>HTML to Figma</h1>
+  <p class="sub">Import a rendered web page as editable Figma layers.</p>
+
+  <label class="field">
+    <span>Page URL</span>
+    <input id="url" type="text" placeholder="https://example.com" />
+  </label>
+
+  <div class="row">
+    <label class="field small">
+      <span>Width</span>
+      <input id="width" type="number" value="1440" />
+    </label>
+    <label class="field small">
+      <span>Height</span>
+      <input id="height" type="number" value="900" />
+    </label>
+  </div>
+
+  <details>
+    <summary>Backend settings</summary>
+    <label class="field">
+      <span>Backend URL</span>
+      <input id="backend" type="text" value="http://localhost:4000" />
+    </label>
+  </details>
+
+  <div class="actions">
+    <button id="cancel" class="secondary">Close</button>
+    <button id="import" class="primary">Import</button>
+  </div>
+
+  <div id="status" class="status"></div>
+</div>
+
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px;
+    color: var(--figma-color-text, #1e1e1e);
+    background: var(--figma-color-bg, #fff);
+  }
+  #app { padding: 16px; }
+  h1 { font-size: 14px; margin: 0 0 2px; }
+  .sub { margin: 0 0 14px; color: var(--figma-color-text-secondary, #888); }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+  .field > span { font-weight: 600; }
+  .row { display: flex; gap: 10px; }
+  .field.small { flex: 1; }
+  input {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid var(--figma-color-border, #d9d9d9);
+    border-radius: 6px;
+    background: var(--figma-color-bg, #fff);
+    color: inherit;
+    font-size: 12px;
+  }
+  input:focus { outline: 1px solid var(--figma-color-border-selected, #0d99ff); border-color: transparent; }
+  details { margin-bottom: 12px; }
+  summary { cursor: pointer; color: var(--figma-color-text-secondary, #888); margin-bottom: 8px; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  button {
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: none;
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .primary { background: #0d99ff; color: #fff; }
+  .secondary { background: transparent; color: inherit; border: 1px solid var(--figma-color-border, #d9d9d9); }
+  .status { margin-top: 12px; min-height: 16px; color: var(--figma-color-text-secondary, #888); }
+  .status.error { color: #d93636; }
+  .status.ok { color: #14ae5c; }
+</style>
+
+<script data-inline></script>

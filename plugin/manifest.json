@@ -1,0 +1,13 @@
+{
+  "name": "HTML to Figma",
+  "id": "html-to-figma-import-plugin",
+  "api": "1.0.0",
+  "main": "dist/code.js",
+  "ui": "dist/ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["*"],
+    "reasoning": "Contacts the rendering backend to fetch the serialized layer tree for the imported URL."
+  }
+}
