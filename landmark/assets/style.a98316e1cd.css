@@ -477,6 +477,20 @@ h2{font-size:38px;letter-spacing:.06em}
 /* ---------- 역사와 공간 이야기 ---------- */
 #storyBtn{position:absolute;z-index:3;left:50%;bottom:-15px;translate:-50% 0;height:37px;padding:0 15px 2px 12px;gap:6px;font-size:17px;rotate:-1deg}
 #storyBtn .i{width:22px;height:22px}
+#others{position:absolute;z-index:3;right:12px;bottom:-15px;display:flex;gap:6px}
+#others[hidden]{display:none}
+#others .tag{position:relative;height:37px;padding:0 12px 2px 9px;gap:4px;font-size:15px;white-space:nowrap;color:var(--paper-t);text-shadow:0 1.500px 0 var(--sh)}
+#others .tag:nth-child(odd){rotate:.8deg}
+#others .tag::after{content:'';position:absolute;inset:-6px -2px}
+#others .i{width:17px;height:17px}
+#others b{font-weight:inherit}
+#others.tight b{display:none}
+#others.tight .tag{padding:0 9px 2px 7px;font-size:14px}
+.kept #storyBtn{left:12px;translate:none}
+.kept2 #storyBtn{padding:0 9px 2px}
+.kept2 #storyBtn span{display:none}
+@media (max-width:760px) and (orientation:landscape),(max-width:380px){#others{right:8px}#others .tag{padding:0 8px 2px 6px;font-size:13.500px;gap:3px}.kept #storyBtn{left:8px;padding:0 9px 2px 8px;font-size:15px}}
+.lm .sv{position:absolute;left:-5px;top:-5px;height:20px;padding:0 6px 1px;display:grid;place-items:center;font-family:var(--font-sign);font-size:12px;line-height:1;white-space:nowrap;color:var(--paper-t);text-shadow:0 1px 0 var(--sh)}
 #storyBtn::after,#stTabH::after,#stTabS::after,#rStory::after,#storyMore::after{content:'';position:absolute;inset:-6px -4px}
 #bookBtn{rotate:-1deg}
 #bookBtn .dot{position:absolute;right:-6px;top:-7px;width:19px;height:19px}
@@ -545,6 +559,8 @@ h2{font-size:38px;letter-spacing:.06em}
 }
 @media (orientation:portrait){
   #storyBtn{bottom:-9px;height:39px;font-size:18px}
+  #others{bottom:-9px}
+  #others .tag{height:39px}
   #storyCard p{font-size:13.500px}
   #rStory{font-size:12.500px;padding:0 4px;gap:3px}
   .st-head{flex-wrap:wrap;padding:12px 58px 8px 16px}
