@@ -1,7 +1,7 @@
 /* 게임이 기대하는 '상태 보관소'를 브라우저 저장소로 구현한다. 기록·내 땅·장인 공사는 게임이 직접 저장하고, 여기서는 진행 중인 쉬움~어려움 한 판과 소리·하늘 상태만 맡는다. */
 (() => {
   'use strict';
-  const KEY = 'landmark.session.v1', OURS = /^landmark\.(done\.v1|quality\.v1|story\.v1|turnTip|session\.v1|world\.(v1|at|coach)|master\.v1\.(sagrada|paris_gothic|seoul_gate|beijing_temple))$|^(sagradafamilia|sagrada|paris_gothic|seoul_gate|beijing_temple)\.best(1|\.l\d\.o\w+)$/;      // the ids are filled in by the build
+  const KEY = 'landmark.session.v1', OURS = /^landmark\.(done\.v1|quality\.v1|story\.v1|turnTip|session\.v1|world\.(v1|at|coach)|master\.v1\.(sagrada|paris_gothic|seoul_gate|beijing_temple|london_bridge))$|^(sagradafamilia|sagrada|paris_gothic|seoul_gate|beijing_temple|london_bridge)\.best(1|\.l\d\.o\w+)$/;      // the ids are filled in by the build
   let data, take = null, armed = false, timer = 0;
   try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && typeof d === 'object') data = d; } catch (e) { /* private mode, or not ours */ }
   function save() {

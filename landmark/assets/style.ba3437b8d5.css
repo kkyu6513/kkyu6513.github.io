@@ -457,6 +457,23 @@ h2{font-size:38px;letter-spacing:.06em}
   #turnTip button .i{width:14px;height:14px}
   body.playing #turnTip{top:calc(98px + var(--safe-t))}
 }
+/* ---------- more cards than fit ---------- */
+.lmmore{position:absolute;z-index:3;width:36px;height:36px;display:grid;place-items:center;left:calc((100% - var(--safe-r)) / 2 - 12px)}
+.lmmore[hidden]{display:none}
+.lmmore::after{content:'';position:absolute;inset:-5px}
+.lmmore .i{width:21px;height:21px}
+#lmNext{bottom:calc(5px + var(--safe-b))}
+#lmPrev{top:calc(48px + var(--safe-t))}
+#lmPrev .i{rotate:180deg}
+@media (orientation:portrait){
+  .lmmore{left:auto}
+  #lmNext,#lmPrev{top:calc(34px + var(--safe-t));bottom:auto}
+  #lmNext{right:5px}
+  #lmPrev{left:5px}
+  #lmNext .i{rotate:-90deg}
+  #lmPrev .i{rotate:90deg}
+}
+
 /* ---------- 역사와 공간 이야기 ---------- */
 #storyBtn{position:absolute;z-index:3;left:50%;bottom:-15px;translate:-50% 0;height:37px;padding:0 15px 2px 12px;gap:6px;font-size:17px;rotate:-1deg}
 #storyBtn .i{width:22px;height:22px}

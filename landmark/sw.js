@@ -1,13 +1,13 @@
 /* 오프라인 재생. 빌드마다 캐시 이름과 목록이 바뀐다. */
 'use strict';
-const HASH = 'c09bf257e53e', FILES = [
+const HASH = '7379f74719e1', FILES = [
  "./",
  "assets/about.5aeb467933.js",
- "assets/game.62ef245356.js",
- "assets/host.47478ad6f1.js",
- "assets/style.5e06fd8f5d.css",
+ "assets/game.ee54b4dfb5.js",
+ "assets/host.b3f3601aac.js",
+ "assets/style.ba3437b8d5.css",
  "assets/three-r128.9274bbcec8.min.js",
- "fonts/fonts.a6fd9d59f1.css",
+ "fonts/fonts.2d298c1229.css",
  "fonts/jua-400.008d87add3.woff2",
  "fonts/jua-400.0430748065.woff2",
  "fonts/jua-400.095eb4aa89.woff2",
@@ -25,6 +25,7 @@ const HASH = 'c09bf257e53e', FILES = [
  "fonts/jua-400.4ba9748f66.woff2",
  "fonts/jua-400.549ca8bc36.woff2",
  "fonts/jua-400.552c36a52e.woff2",
+ "fonts/jua-400.5619bb5ad1.woff2",
  "fonts/jua-400.6646ee34f7.woff2",
  "fonts/jua-400.6e10ba7ae4.woff2",
  "fonts/jua-400.71ca7df86a.woff2",
@@ -81,6 +82,7 @@ const HASH = 'c09bf257e53e', FILES = [
  "fonts/nanumgothic-700.cbfd23fe93.woff2",
  "fonts/nanumgothic-700.d64dc8838f.woff2",
  "fonts/nanumgothic-700.dbb27ac950.woff2",
+ "fonts/nanumgothic-700.f1c5f62dc7.woff2",
  "fonts/nanumgothic-800.033ad82bc2.woff2",
  "fonts/nanumgothic-800.0bca6a0360.woff2",
  "fonts/nanumgothic-800.0ecc8975d0.woff2",
@@ -107,6 +109,7 @@ const HASH = 'c09bf257e53e', FILES = [
  "fonts/nanumgothic-800.95aeb27b0a.woff2",
  "fonts/nanumgothic-800.9643ca8a04.woff2",
  "fonts/nanumgothic-800.9ced6b3a8c.woff2",
+ "fonts/nanumgothic-800.a192daa417.woff2",
  "fonts/nanumgothic-800.bb9a4da0d0.woff2",
  "fonts/nanumgothic-800.bf4eca84f2.woff2",
  "fonts/nanumgothic-800.c24aea5677.woff2",
