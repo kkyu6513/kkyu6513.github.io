@@ -32,8 +32,8 @@
 <meta name="twitter:title" content="뚝딱 세계일주">
 <meta name="twitter:description" content="조각을 맞춰 세계의 랜드마크를 뚝딱 세우는 3D 퍼즐">
 <meta name="twitter:image" content="https://kkyu6513.github.io/landmark/og.jpg">
-<link rel="stylesheet" href="fonts/fonts.7647c6e061.css">
-<link rel="stylesheet" href="assets/style.edc0b5c115.css">
+<link rel="stylesheet" href="fonts/fonts.a6fd9d59f1.css">
+<link rel="stylesheet" href="assets/style.5e06fd8f5d.css">
 </head>
 <body>
 <div id="stars-bg" aria-hidden="true"></div>
@@ -61,6 +61,7 @@
 
 <div id="tools" hidden>
   <button class="tool press" id="pauseBtn" type="button" data-k="jelly" data-c="brown" data-s="4" aria-label="잠깐 멈춤"><u data-i="pause"></u></button>
+  <button class="tool press" id="bookBtn" type="button" data-k="jelly" data-c="olive" data-s="6" aria-label="이야기 읽기"><u data-i="book"></u><span class="dot" id="storyDot" data-k="token" data-c="red" data-s="5" hidden></span></button>
   <button class="tool press" id="soundBtn" type="button" data-k="jelly" data-c="teal" data-s="2"><span id="soundIc"></span></button>
   <button class="tool press" id="hintBtn" type="button" data-k="jelly" data-c="orange" data-s="7"><u data-i="bulb"></u><span class="sign">힌트</span><span class="badge sign" data-k="token" data-c="red" data-s="5"><span id="hintN">3</span></span></button>
 </div>
@@ -90,6 +91,7 @@
       </div>
     </div>
   </div>
+  <button class="tag press" id="storyBtn" type="button" data-k="jelly" data-c="orange" data-s="3"><u data-i="book"></u><span>이야기</span></button>
   <button class="abopen tag" type="button" data-k="tag" data-c="brown" data-s="4">정보</button>
 </section>
 
@@ -109,12 +111,13 @@
         <span class="done-on" id="rDate"></span>
         <p class="best tag" data-k="tag" data-c="rust" data-s="3"><u data-i="cup"></u><span id="rBest"></span></p>
       </div>
-      <dl class="page grid">
+      <div class="page"><dl class="grid">
         <div><span class="ic" data-k="token" data-c="teal" data-s="1"><u data-i="glass"></u></span><dt>시간</dt><dd class="sign" id="rTime">0:00</dd></div>
         <div><span class="ic" data-k="token" data-c="red" data-s="2"><u data-i="x"></u></span><dt>실수</dt><dd class="sign" id="rMiss">0</dd></div>
         <div><span class="ic" data-k="token" data-c="olive" data-s="3"><u data-i="bolt"></u></span><dt>최고 콤보</dt><dd class="sign" id="rCombo">0</dd></div>
         <div><span class="ic" data-k="token" data-c="terra" data-s="4"><u data-i="cup"></u></span><dt>점수</dt><dd class="sign" id="rScore">0</dd></div>
       </dl>
+      <button class="tag press" id="rStory" type="button" data-k="tag" data-c="teal" data-s="5"><u data-i="book"></u><b id="rStoryN"></b><span>읽기</span></button></div>
     </div>
   </div>
   <div class="row">
@@ -149,9 +152,23 @@
   <div class="optrow"><span id="qualL">화질</span><div id="qual" role="radiogroup" aria-labelledby="qualL"><button class="pick press" type="button" role="radio" data-v="auto" data-k="tag" data-s="3">자동</button><button class="pick press" type="button" role="radio" data-v="high" data-k="tag" data-s="5">높음</button><button class="pick press" type="button" role="radio" data-v="low" data-k="tag" data-s="7">낮음</button></div></div>
   <p id="qualNote"></p>
   <div class="optrow"><span id="perfL">성능 표시</span><button class="pick press" id="perfSw" type="button" role="switch" aria-labelledby="perfL" data-k="tag" data-s="4">꺼짐</button></div>
+  <div class="optrow"><span id="tellL">공간 이야기 알림</span><button class="pick press" id="tellSw" type="button" role="switch" aria-labelledby="tellL" data-k="tag" data-s="6">켜짐</button></div>
   <div class="askrow"><button class="pill press" id="pauseExit" type="button" data-k="pill" data-c="terra" data-s="6">저장하고 나가기</button><button class="pill press" id="pauseGo" type="button" data-k="pill" data-c="olive" data-s="3">계속하기</button></div>
 </div></div></div>
 <div id="perf" class="tag" data-k="tag" data-c="brown" data-s="4" aria-hidden="true" hidden><span id="perfTxt"></span></div>
+
+<section id="storyCard" data-k="note" data-s="6" role="status" hidden>
+  <div class="sc-top"><span class="tag" data-k="tag" data-c="teal" data-s="3"><u data-i="book"></u>공간 이야기</span><b class="sign" id="storyCardT"></b></div>
+  <p id="storyCardP"></p>
+  <div class="sc-row"><small>누르면 닫혀요</small><button class="tag press" id="storyMore" type="button" data-k="tag" data-c="olive" data-s="4"><span>더 보기</span></button></div>
+</section>
+
+<div id="story" role="dialog" aria-modal="true" aria-labelledby="storyT" hidden><div class="slab" data-k="slab" data-c="terra" data-s="5"><div class="st-paper" data-k="paper" data-s="7">
+  <div class="st-head"><b class="sign" id="storyT"></b><button class="tag press on" id="stTabH" type="button" data-k="tag" data-c="teal" data-s="3"><span>역사</span></button><button class="tag press" id="stTabS" type="button" data-k="tag" data-c="paper" data-s="6"><span>공간 이야기 <i id="storyN"></i></span></button></div>
+  <div id="storyBody" tabindex="0"></div>
+</div></div>
+  <button class="tool press" id="storyClose" type="button" data-k="jelly" data-c="red" data-s="5" aria-label="닫기"><u data-i="x"></u></button>
+</div>
 
 <div id="turnTip" data-k="capsule" data-c="brown" data-s="3" role="note" hidden><span>가로로 돌리면 더 넓어요</span><button type="button" id="turnTipClose" aria-label="안내 닫기"><u data-i="x"></u></button></div>
 
@@ -172,8 +189,8 @@
 </div></div></div>
 
 <script src="assets/three-r128.9274bbcec8.min.js"></script>
-<script src="assets/host.b16712cd4d.js"></script>
-<script src="assets/game.6cbd140f9e.js"></script>
+<script src="assets/host.47478ad6f1.js"></script>
+<script src="assets/game.62ef245356.js"></script>
 <script src="assets/about.5aeb467933.js"></script>
 </body>
 </html>

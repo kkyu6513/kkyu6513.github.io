@@ -4641,6 +4641,8 @@ const GLYPH = {
   piece: fl('M4.700 11.300L9.700 11.100V7.500L15.200 7.300L15.300 11L18.600 10.900V7.300L23.300 7.200L23.500 22.500L4.900 22.800Z'),
   home: fl('M14 3.800L25 13.200L22.300 13.700L22 24.100L6.100 24.300L5.900 13.800L3.100 13.500Z') + '<path d="M11.400 24V17.300C11.500 14.300 16.600 14.200 16.700 17.200V24Z" fill="var(--sh)"/>',
   turn: fl('M4.500 10.700L14 10.500V4.600L24.500 14L14.200 23.300L14 17.600L4.600 17.500Z'),
+  book: fl('M13.1 8.300C10.700 6.200 7.300 5.500 3.500 5.800V20.700C7.300 20.400 10.700 21.100 13.100 23.200Z') + fl('M15 8.300C17.400 6.200 20.800 5.500 24.600 5.800V20.700C20.800 20.400 17.400 21.100 15 23.200Z') + '<path d="M6.300 10.200C8 10.200 9.600 10.600 11 11.400M6.300 14.700C8 14.700 9.600 15.100 11 15.900M21.800 10.200C20.100 10.200 18.500 10.600 17.100 11.400M21.800 14.700C20.100 14.700 18.500 15.100 17.100 15.900" fill="none" stroke="var(--sh)" stroke-width="1.700" stroke-linecap="round"/>',
+  lock: fl('M6.500 12.500H21.500V23.500H6.500Z') + st('M9.700 12V9A4.300 4.300 0 0 1 18.300 9V12', 3),
   grow: st('M16.500 5.500H23V12M23 5.500L16.300 12.200M11.500 23H5V16.500M5 23L11.700 16.300', 3.6),
   sky: '<circle cx="10.700" cy="11.200" r="5" fill="currentColor"/>' + st('M10.600 2.300V2.900M2.200 11.300H2.700M4.500 5L4.900 5.400M16.800 4.900L16.500 5.200M4.900 17.200L4.600 17.600', 2.6) + fl('M20.200 11.600C16.700 14 17.200 19.700 23.600 20.200C20.800 24.600 12.900 24 12.700 18.200C12.700 14.500 15.800 11.700 20.200 11.600Z')
 };
@@ -5258,9 +5260,10 @@ const Q_NOTE = { auto: '기기가 버거워하면 알아서 가볍게 그립니�
 function renderPause() {
   for (const b of $('qual').children) { const on = b.dataset.v === Q.mode; b.setAttribute('aria-checked', on); b.dataset.c = on ? 'teal' : 'cream'; b.tabIndex = on ? 0 : -1; }
   $('qualNote').textContent = Q_NOTE[Q.mode]; const s = $('perfSw'); s.setAttribute('aria-checked', Q.perf); s.dataset.c = Q.perf ? 'olive' : 'cream'; s.textContent = Q.perf ? '켜짐' : '꺼짐';
+  const t = $('tellSw'); t.setAttribute('aria-checked', story.tell); t.dataset.c = story.tell ? 'olive' : 'cream'; t.textContent = story.tell ? '켜짐' : '꺼짐';
   dressIn($('pause'));
 }
-function openPause() { wake(); saveMaster(); $('pauseExit').hidden = !MG; $('pause').hidden = false; renderPause(); $('pauseGo').focus({ preventScroll: true }); }
+function openPause() { wake(); hideStoryCard(); saveMaster(); $('pauseExit').hidden = !MG; $('pause').hidden = false; renderPause(); $('pauseGo').focus({ preventScroll: true }); }
 function closePause() { if ($('pause').hidden) return; $('pause').hidden = true; $('pauseBtn').focus({ preventScroll: true }); }
 $('pauseBtn').addEventListener('click', () => { if (S.phase === 'play') openPause(); });
 $('pauseGo').addEventListener('click', closePause);
@@ -5499,7 +5502,7 @@ function setPhase(p) { redraw();
   $('coachText').textContent = MG ? '진한 선이 지금 할 수 있는 자리, 흐린 선은 아직 차례가 아닌 자리예요. 하는 대로 저장됩니다.' : '놓을 조각은 자동으로 골라집니다. 맞는 자리를 찾아 탭하세요. 막히면 힌트를 쓰세요.';
   $('picker').hidden = p !== 'intro';
   $('inspect').hidden = p !== 'play';
-  $('landBtn').hidden = !done.size;
+  $('landBtn').hidden = !done.size; storyDot(); if (p !== 'play') hideStoryCard();
   if (p === 'play') { dressIn($('inspect')); ins.dirty = true; requestAnimationFrame(() => showCard(false)); } else { closeBig(); clearHint(); }
   requestAnimationFrame(fit);
 }
@@ -5520,7 +5523,7 @@ function startGame(ready) {
   if (loaded !== loadKey(S.lvl, S.ord)) { loadModel(S.lvl, S.ord); applyPalette(); }
   clearSolids(); if (MG) MG.stale = true;
   buildGhosts(); renderPips(); renderTray(); updateHud();
-  $('coach').hidden = false;
+  hideStoryCard(); $('coach').hidden = false;
   setPhase('play');
   aim(LM.view, 1.15);
   toast(STAGES[0].name, MG ? 5000 : 3000, 'stage');
@@ -5534,6 +5537,7 @@ function resume(was) {
   if (stage >= STAGES.length) { if (MG) MG.resume(STAGES.length); stage = STAGES.length - 1; finish(true); return; }
   buildGhosts(); sel = ghosts.some(g => g.userData.piece.key === was) ? was : null;
   renderPips(); renderTray(); updateHud();
+  storyReach(stage);
   $('coach').hidden = S.placed.length > 0;
   setPhase('play');
 }
@@ -5551,7 +5555,7 @@ function place(g) {
   $('coach').hidden = true;
   if (!ghosts.length) {
     if (stage < STAGES.length - 1) {
-      stage++;
+      storyStage(stage); stage++;
       sel = null;
       buildGhosts(); sfxStage();
       toast(STAGES[stage].name, MG ? 4500 : 3000, 'stage');
@@ -5601,6 +5605,7 @@ function finish(quiet) {
   const t = Math.max(1, Math.floor(S.elapsed));
   if (!quiet && (!prev || t < prev)) { store(bestKey(), String(t)); $('rBest').textContent = '새 최고 기록입니다'; }
   else $('rBest').textContent = prev ? '내 최고 기록 ' + fmt(prev) : '';
+  hideStoryCard(); openStories(LM.id, storiesOf(LM.id)); $('rStoryN').textContent = '이야기 ' + storyCount(LM.id) + '/' + storiesOf(LM.id).length;
   markDone(LM.id);
   $('landGo').lastChild.textContent = onLand(LM.id) ? '내 땅으로 가기' : '내 땅에 놓기';
   setPhase('done');
@@ -5642,7 +5647,7 @@ const LM_THUMB = {"sagrada":"data:image/webp;base64,UklGRlgvAABXRUJQVlA4WAoAAAAw
 function renderLandmarks() {
   $('lmCards').innerHTML = LANDMARKS.map((l, i) => '<button class="lm" type="button" role="radio" data-v="' + i + '" aria-checked="' + (l === LM) + '" data-k="slot" data-s="' + (i + 3) + '"><span class="shot" data-k="well" data-s="' + (i + 2) + '"><img src="' + LM_THUMB[l.id] + '" alt="" draggable="false"></span><span class="nm sign">' + l.displayName + '</span><span class="ck" data-k="token" data-c="olive">' + ico('check') + '</span></button>').join('');
   dressIn($('lmCards')); showLm(); requestAnimationFrame(showLm);
-  $('lmName').textContent = LM.displayName; $('lmName').classList.toggle('long', LM.displayName.length > 11);
+  storyDot(); $('lmName').textContent = LM.displayName; $('lmName').classList.toggle('long', LM.displayName.length > 11);
 }
 /* bring the chosen card fully onto the rack */
 function showLm() {
@@ -5820,7 +5825,7 @@ function loop(now) {
   last = now;
   if (S.phase === 'land') return;
 
-  if (S.phase === 'play' && !document.hidden && $('pause').hidden) {
+  if (S.phase === 'play' && !document.hidden && $('pause').hidden && $('story').hidden) {
     S.elapsed += dt;
     hudClock += dt;
     if (hudClock > 0.25) { hudClock = 0; $('time').innerHTML = digits(fmt(S.elapsed)); }
@@ -6838,7 +6843,8 @@ function makeUI() {
     const box = $('wItems'); let h = '';
     if (cat === 'lm') for (const k of [...LMK.values()].sort((a, b) => rank(a) - rank(b))) {
       const on = S.lm.some(l => l.id === k.id), done = on || O.completed.includes(k.id), t = O.thumbs && O.thumbs[k.id], pic = (t ? '<img src="' + t + '" alt="" draggable="false">' : ic('w_lm')) + (done ? '' : '<i class="w-lk" data-k="token" data-c="brown" data-s="2">' + ic('w_lock') + '</i>') + (on ? '<i class="w-ck" data-k="token" data-c="olive" data-s="2">' + ic('check') + '</i>' : '');
-      h += done ? card('data-lm="' + k.id + '" aria-pressed="' + !!(tool && tool.k === 'lm' && tool.id === k.id) + '" aria-label="' + k.lm.displayName + (on ? ', 땅에 있음' : ', 끌어다 놓기') + '"', pic, k.lm.displayName, 'w-lm' + (on ? ' on' : '')) : '<div class="w-lockbox">' + card('disabled', pic, k.lm.displayName, 'w-lm off') + '<small>조립하면 놓을 수 있어요</small><button type="button" class="w-go press sign" data-build="' + k.id + '" data-k="chip" data-c="olive" data-s="3">조립하러 가기</button></div>';
+      const book = O.onStory && O.hasStory(k.id) ? '<button type="button" class="w-story" data-story="' + k.id + '" aria-label="' + k.lm.displayName + ' 이야기 읽기"><span data-k="token" data-c="orange" data-s="4">' + ic('book') + '</span></button>' : '';
+      h += done ? '<div class="w-lmbox">' + card('data-lm="' + k.id + '" aria-pressed="' + !!(tool && tool.k === 'lm' && tool.id === k.id) + '" aria-label="' + k.lm.displayName + (on ? ', 땅에 있음' : ', 끌어다 놓기') + '"', pic, k.lm.displayName, 'w-lm' + (on ? ' on' : '')) + book + '</div>' : '<div class="w-lockbox">' + card('disabled', pic, k.lm.displayName, 'w-lm off') + book + '<small>조립하면 놓을 수 있어요</small><button type="button" class="w-go press sign" data-build="' + k.id + '" data-k="chip" data-c="olive" data-s="3">조립하러 가기</button></div>';
     }
     for (const s of STROKES[cat] || []) h += card('data-stroke="' + s[0] + '" aria-pressed="' + !!(tool && tool.k === 'stroke' && tool.t === s[0]) + '"', swatch(s[0]), s[1]);
     if (cat === 'ground') h = GROUND.map(g => card('data-ground="' + g[0] + '" aria-pressed="' + !!(tool && tool.k === 'ground' && tool.op === g[0]) + '"', '<span class="w-gi">' + ic(g[2]) + '</span>', g[1])).join('') + h;
@@ -6874,6 +6880,7 @@ function makeUI() {
   $('wItems').addEventListener('pointerdown', e => { const b = e.target.closest('[data-lm]'); if (b && !b.classList.contains('on')) cardDrag(b.dataset.lm, e); });
   $('wItems').addEventListener('click', e => {
     if (me.dragged) return; const b = e.target.closest('button'); if (!b) return; const d = b.dataset, same = (k, v, f) => tool && tool.k === k && tool[f || 't'] === v;
+    if (d.story) { O.onStory(d.story); return; }
     if (d.build) { save(); if (O.onBuild) O.onBuild(d.build); return; } if (d.lm) { if (b.classList.contains('on')) { setTool(null); flyToLandmark(d.lm); select({ kind: 'lm', id: d.lm }); } else setTool(same('lm', d.lm, 'id') ? null : { k: 'lm', id: d.lm }); }
     if (d.prop) setTool(same('prop', d.prop) ? null : { k: 'prop', t: d.prop }); if (d.stroke) setTool(same('stroke', d.stroke) ? null : { k: 'stroke', t: d.stroke }); if (d.ground) setTool(same('ground', +d.ground, 'op') ? null : { k: 'ground', op: +d.ground });
   });
@@ -6974,6 +6981,7 @@ function openLand(ready, focus) {
       onReady: endSheet,
       onChange: () => { landAt = Date.now(); store(LAND_AT, String(landAt)); if (World.serialize().lm.length) store(COACH_KEY, '1'); },
       onBuild: id => leaveLand(LANDMARKS.find(l => l.id === id)),
+      hasStory: id => !!STORIES[id], onStory: id => openStory(id),
       onClose: () => leaveLand(recentMaster() || LANDMARKS.find(l => !done.has(l.id)) || LM)
     });
   });
@@ -6991,6 +6999,136 @@ function leaveLand(l) {
 $('landBtn').addEventListener('click', () => { wake(); openLand(); });
 $('landGo').addEventListener('click', () => { wake(); const id = LM.id; if (onLand(id)) openLand(null, id); else openLand(id); });
 
+
+const STORIES = {"sagrada":{"history":{"lede":"1882년에 첫 돌을 놓은 뒤 140년 넘게 지어 온 대성당이에요. 두 번째로 일을 맡은 건축가가 43년을 바쳐 설계했고, 여러 세대의 장인과 건축가가 그 뜻을 이어 쌓고 있습니다.","timeline":[{"when":"1882년","text":"첫 돌을 놓았어요. 처음에는 다른 건축가가 그린 평범한 고딕풍 설계였습니다."},{"when":"1883년","text":"새 건축가가 일을 이어받아 설계를 완전히 바꾸었어요."},{"when":"1925년","text":"첫 종탑이 완성됐어요. 이듬해 건축가는 세상을 떠나 지하 성당에 묻혔습니다."},{"when":"1936년","text":"내전 중에 작업실이 불타 도면이 사라지고 석고 모형이 부서졌어요. 남은 조각을 다시 맞춰 가며 설계를 되살렸습니다."},{"when":"1950년대","text":"서쪽 파사드 공사를 시작했어요."},{"when":"2010년","text":"지붕이 닫히고 실내가 완성되어 사람들을 맞기 시작했어요."},{"when":"2021년","text":"별 탑이 완성되어 꼭대기 별에 불이 켜졌어요."},{"when":"2026년","text":"2월에 중앙 탑 꼭대기의 십자가가 완성되어 높이가 약 172.5m에 닿았어요. 남쪽 정면 공사는 계속됩니다."}],"facts":["공사비는 처음부터 기부금으로 마련했고, 요즘은 관람객의 입장료가 큰 몫을 합니다.","건축가는 다른 성당을 설계하며 끈에 추를 매달아 늘어뜨린 모양을 거꾸로 뒤집어 튼튼한 아치를 찾았고, 그 경험을 이곳에도 살렸어요.","곡면이 복잡한 돌을 정확히 깎으려고, 20세기 말부터는 항공기 설계에 쓰던 컴퓨터 프로그램까지 썼습니다.","땅에서 보면 탑이 숲처럼 겹쳐 보이는데, 설계에 있는 탑은 모두 열여덟 개예요."]},"spaces":[{"key":"crypt","title":"지하 성당","stages":[1],"master":[6],"text":"가장 먼저 지은 곳이에요. 첫 건축가가 시작했고, 이듬해 일을 이어받은 건축가가 설계를 고쳐 1880년대 말에 마무리했습니다. 위에서 공사가 이어지는 동안 사람들은 이 지하에 모였고, 건축가도 1926년 여기에 묻혔어요."},{"key":"columns","title":"나무를 닮은 기둥","stages":[2],"master":[11],"text":"숲속을 걷는 듯한 실내를 만들려고 기둥을 나무처럼 세웠어요. 위로 가면 가지가 갈라져 천장을 나누어 받칩니다. 돌도 자리마다 달라서, 무게를 많이 받는 기둥에는 단단한 붉은 반암과 현무암을 골라 썼어요."},{"key":"apse","title":"제단부 벽의 작은 동물","stages":[3],"master":[14],"text":"제단을 둥글게 감싼 이 벽은 지하 성당 다음으로 1890년대 초에 올라갔어요. 빗물을 뱉는 홈통에는 도마뱀과 도롱뇽, 달팽이가 붙어 있습니다. 용이나 괴물 대신 이 고장에서 흔히 보던 동물을 새긴 거예요."},{"key":"vault","title":"빛이 새는 천장","stages":[4],"master":[20],"text":"본당 천장은 약 45m 높이에 있어요. 꽃처럼 벌어진 둥근 구멍은 가운데가 잘록하게 휜 쌍곡면 모양이라, 위에서 들어온 빛이 부드럽게 퍼져 내려옵니다. 가운데 천장은 2000년에 모두 이어졌어요."},{"key":"east","title":"동쪽 파사드","stages":[5],"master":[24],"text":"해가 뜨는 쪽 정면으로, 탄생과 어린 시절 이야기를 새겼어요. 건축가는 조각을 실감 나게 만들려고 실제 사람과 동물의 본을 석고로 떴습니다. 전해지는 이야기로는 가만있지 않는 당나귀를 띠로 살짝 들어 올려 본을 떴다고 해요."},{"key":"west","title":"서쪽 파사드","stages":[5],"master":[25],"text":"해가 지는 쪽 정면은 슬픔을 담은 곳이라 일부러 장식을 덜고, 뼈처럼 생긴 기둥을 비스듬히 세웠어요. 건축가가 남긴 그림을 바탕으로 1950년대에 공사를 시작했고, 각진 조각은 1980년대부터 다른 조각가가 맡았습니다."},{"key":"bells","title":"종탑","stages":[6],"master":[30],"text":"세 정면에 네 개씩 모두 열두 개를 세우는 설계예요. 건축가가 완성을 지켜본 종탑은 1925년에 끝난 하나뿐이었습니다. 세로로 길게 난 틈은 안에서 울리는 종소리가 도시로 퍼져 나가게 낸 길이에요."},{"key":"star","title":"별 탑","stages":[7],"master":[32],"text":"제단부 위에 선 탑으로 높이는 약 138m예요. 꼭대기에는 유리와 강철로 만든 커다란 별이 있습니다. 2021년 12월, 별에 처음 불이 켜지던 저녁에는 많은 사람이 거리로 나와 함께 지켜봤어요."},{"key":"central","title":"중앙 탑","stages":[7],"master":[33],"text":"가장 높은 탑이에요. 돌판을 강철로 조여 만든 커다란 조각을 미리 맞춘 뒤 크레인으로 쌓아 올렸고, 2026년 2월 약 172.5m에 닿았습니다. 건축가는 자연보다 높지 않도록, 가까운 언덕보다 조금 낮게 계획했다고 해요."},{"key":"glass","title":"아침 빛과 저녁 빛","stages":[8],"master":[36],"text":"유리 작가 한 사람이 20년 가까이 매달려 만든 색유리예요. 해 뜨는 쪽에는 푸른색과 초록색, 해 지는 쪽에는 붉은색과 주황색을 많이 써서 아침과 저녁의 실내 빛이 다릅니다. 높은 창에는 빛이 잘 들게 맑은 유리를 끼웠어요."},{"key":"pinnacles","title":"종탑 끝의 모자이크","stages":[9],"master":[38],"text":"종탑 끝은 색색의 유리 조각을 붙인 모자이크로 덮여 있어요. 비바람에도 색이 잘 바래지 않고, 햇빛을 받으면 멀리서도 반짝입니다. 본당 벽 꼭대기에는 색 타일을 입힌 과일 바구니 장식도 있어요."},{"key":"school","title":"공사장의 작은 학교","stages":[10],"master":[40],"text":"1909년, 건축가는 공사장 한쪽에 작은 학교를 지었어요. 일꾼의 아이들과 동네 아이들이 다니던 곳입니다. 얇은 벽돌집이지만 지붕과 벽을 물결처럼 휘게 해 튼튼했어요. 2002년에 자리를 옮겨 지금도 볼 수 있습니다."}]},"paris_gothic":{"history":{"lede":"센강 한가운데 섬에 선 대성당이에요. 12세기 중반에 짓기 시작해 200년 가까이 다듬었고, 19세기에 크게 고쳐 우리가 아는 모습이 되었습니다.","timeline":[{"when":"1163년 무렵","text":"섬에 있던 옛 성당 자리에 새 대성당을 짓기 시작했어요."},{"when":"1182년","text":"가장 먼저 지은 동쪽 제단부를 쓰기 시작했어요. 서쪽은 아직 공사 중이었습니다."},{"when":"13세기 중반","text":"서쪽 정면과 두 종탑이 모습을 갖추고, 남쪽과 북쪽에 커다란 장미창이 생겼어요."},{"when":"14세기 중반","text":"제단부 둘레의 예배실과 반아치까지 손보며 긴 공사가 마무리됐어요."},{"when":"1790년대","text":"혁명기에 조각과 종이 많이 사라졌고, 건물은 한동안 창고로 쓰였어요."},{"when":"1831년","text":"이 대성당을 무대로 한 소설이 큰 인기를 끌면서, 낡은 건물을 살리자는 목소리가 커졌어요."},{"when":"1844~1864년","text":"20년에 걸쳐 크게 복원했어요. 사라졌던 첨탑도 1859년에 새로 세웠습니다."},{"when":"2024년","text":"2019년 화재로 지붕과 첨탑을 잃었다가 복구를 거쳐 12월에 다시 문을 열었어요."}],"facts":["두 종탑의 높이는 약 69m예요.","1804년에는 이곳에서 나폴레옹의 황제 대관식이 열렸어요.","서쪽 장미창 앞에 놓인 큰 오르간에는 파이프가 8,000개쯤 있습니다.","최근 조사에서, 12세기 장인들이 돌과 돌을 잇는 데 쇠꺾쇠를 많이 썼다는 것이 밝혀졌어요."]},"spaces":[{"key":"island","title":"강 위의 섬","stages":[0],"master":[3],"text":"파리에서 가장 오래된 동네 가운데 하나예요. 로마 시대부터 사람들이 살았고, 대성당이 서기 전에는 더 오래된 성당이 있었습니다. 새 건물에는 파리 둘레에서 캔 밝은 석회암을 썼어요."},{"key":"nave","title":"본당의 둥근 기둥","stages":[1],"master":[4],"text":"굵은 기둥이 줄지어 서서 약 33m 높이의 천장을 받칩니다. 12세기 말에는 손꼽히게 높은 실내였어요. 1630년부터 1707년까지는 금세공인 조합이 거의 해마다 5월에 큰 그림을 바쳤고, 그 그림들이 이 기둥 사이에 걸렸습니다."},{"key":"chapels","title":"둘레의 작은 예배실","stages":[2],"master":[10],"text":"처음 설계에는 없던 방들이에요. 13세기에 바깥 버팀벽 사이의 빈 곳을 벽으로 막아 작은 예배실을 하나씩 만들어 넣었습니다. 조합이나 집안이 저마다 방을 맡아 꾸몄어요."},{"key":"buttress","title":"플라잉 버트레스","stages":[3],"master":[14],"text":"돌 천장은 높은 벽을 바깥으로 밀어내요. 이 반쪽 아치가 그 힘을 받아 땅으로 내려보낸 덕분에 벽에 큰 창을 낼 수 있었습니다. 동쪽 끝의 길고 날씬한 아치는 14세기에 다시 만든 것으로, 한 번에 약 15m를 건너요."},{"key":"forest","title":"숲이라 불린 지붕틀","stages":[4],"master":[16],"text":"납 지붕 속에는 참나무를 촘촘히 짜 맞춘 뼈대가 있었어요. 나무가 얼마나 많았는지 사람들은 이곳을 ‘숲’이라고 불렀습니다. 대부분 12세기와 13세기에 벤 나무로, 도끼로 다듬어 올린 것이었어요."},{"key":"portals","title":"세 개의 문","stages":[5],"master":[21],"text":"글을 모르는 사람이 많던 시대에 문 위의 조각은 눈으로 읽는 이야기책이었어요. 본래는 색도 칠해져 있었습니다. 오른쪽 문은 이 정면보다 수십 년 앞서 만든 조각을 가져와 다시 맞춘 것이라 가장 예스러워요."},{"key":"kings","title":"왕들의 회랑","stages":[5],"master":[22],"text":"스물여덟 왕의 조각이 나란히 선 띠예요. 성서에 나오는 옛 왕들인데, 1793년 프랑스 왕으로 여겨져 끌어내려졌습니다. 1977년 파리의 한 건물 공사장에서 머리 스물한 개가 나와 지금은 박물관에 있고, 여기 선 조각은 19세기 작품이에요."},{"key":"bell","title":"남쪽 탑의 큰 종","stages":[6],"master":[23],"text":"남쪽 탑에는 17세기 말에 만든 13톤짜리 큰 종이 있어요. 혁명기에 다른 종들은 대부분 녹여졌지만 이 종은 살아남아, 지금도 큰 축일이나 특별한 날에 울립니다."},{"key":"spire","title":"첨탑","stages":[7],"master":[24],"text":"13세기에 세운 첫 첨탑은 약해져서 18세기 말에 해체됐어요. 1859년, 복원을 맡은 건축가가 참나무와 납으로 새 첨탑을 세웠습니다. 발치에 둔 구리 조각 가운데 하나에는 자기 얼굴을 넣어 첨탑을 올려다보게 했어요."},{"key":"rose","title":"장미창","stages":[8],"master":[26],"text":"북쪽과 남쪽의 장미창은 지름이 약 13m예요. 13세기 중반에 만들었고, 북쪽 창에는 그때의 유리가 많이 남아 있습니다. 남쪽 창은 여러 번 크게 고쳤어요. 꽃잎처럼 얇게 깎은 돌살이 유리를 붙잡고 있습니다."},{"key":"gargoyle","title":"가고일과 괴물 조각","stages":[9],"master":[28],"text":"목을 길게 내민 가고일은 빗물을 벽에서 멀리 뱉어 내는 홈통이에요. 종탑 난간에서 도시를 내려다보는 괴물들은 가고일이 아니라 장식 조각입니다. 중세가 아니라 19세기 복원 때 새로 올린 것이에요."},{"key":"square","title":"대성당 앞마당","stages":[10],"master":[30],"text":"바닥에는 파리에서 다른 도시까지 거리를 잴 때 기준이 되는 작은 금속 별이 박혀 있어요. 1965년 지하 주차장 공사에 앞서 땅을 파다가 로마 시대 건물터가 나왔고, 1980년부터 그 유적을 지하에서 볼 수 있습니다."}]},"seoul_gate":{"history":{"lede":"한양을 둘러싼 성곽의 정문이에요. 조선이 새 도읍을 만들던 14세기 말에 지어 600년 넘게 자리를 지켜 왔습니다. 이름에는 ‘예를 높인다’는 뜻이 담겨 있어요.","timeline":[{"when":"1398년","text":"한양에 성곽을 두르면서 남쪽 정문으로 완성했어요."},{"when":"1448년","text":"세종 때 크게 고쳐 지었어요."},{"when":"1479년","text":"성종 때 다시 큰 공사를 했어요."},{"when":"1907년 무렵","text":"길을 넓히면서 문 양옆의 성벽이 헐렸어요."},{"when":"1961~1963년","text":"건물을 풀어 수리하면서 옛 공사 기록을 찾아냈어요."},{"when":"2006년","text":"약 100년 만에 가운데 통로를 시민에게 열었어요."},{"when":"2008년","text":"화재로 문루의 많은 부분을 잃었습니다."},{"when":"2013년","text":"복구를 마치고 5월에 다시 문을 열었습니다."}],"facts":["문루는 앞에서 보면 다섯 칸, 옆에서 보면 두 칸인 이층 건물이에요.","한양의 큰 문들은 인·의·예·지에서 글자를 따 이름을 지었고, 숭례문이 바로 ‘예’의 문입니다.","문 앞에는 ‘남지’라는 연못이 있었어요.","2005년에 문 둘레에 광장이 생기면서 걸어서 가까이 다가갈 수 있게 됐어요."]},"spaces":[{"key":"ground","title":"땅속에 묻힌 바닥","stages":[0],"master":[3],"text":"2005년 조사에서 그때 땅보다 약 1.6m 아래에 있던 옛 바닥돌과 문짝을 달던 돌이 드러났어요. 20세기 초 찻길을 내며 흙을 돋우는 바람에 문의 아랫부분이 묻힌 것으로 보입니다."},{"key":"arch","title":"홍예 통로","stages":[1],"master":[7],"text":"사람과 수레가 한양을 드나들던 길이에요. 밤 10시 무렵 종을 스물여덟 번 치면 성문을 닫고, 새벽 4시 무렵 서른세 번 치면 다시 열었습니다. 천장의 용 그림은 복구 때 옛 자료를 살펴 새로 그린 거예요."},{"key":"pavilion","title":"문루","stages":[2],"master":[16],"text":"돌로 쌓은 육축 위에 올린 이층 누각이에요. 성문을 지키는 군사들이 여기서 성 안팎을 살폈습니다. 둥근 기둥은 돌의 생긴 모양에 맞춰 밑동을 깎아 세우는데, 이 솜씨를 ‘그렝이질’이라고 해요."},{"key":"record","title":"지붕 밑의 기록","stages":[3],"master":[22],"text":"1960년대 초 건물을 풀어 수리할 때, 지붕 밑 나무에서 공사 내용을 적은 상량문이 나왔어요. 덕분에 1448년 공사는 물론, 그때까지 잘 몰랐던 1479년의 큰 공사까지 확인할 수 있었습니다."},{"key":"brackets","title":"공포","stages":[4],"master":[21],"text":"기둥 위뿐 아니라 기둥 사이에도 받침을 올린 ‘다포’ 방식이에요. 나무토막을 서로 물려 쌓아 무거운 기와지붕의 무게를 여러 갈래로 나눕니다. 처마를 밖으로 멀리 내밀 수 있는 것도 이 덕분이에요."},{"key":"roofline","title":"우진각지붕","stages":[5],"master":[24],"text":"앞뒤와 양옆 네 면이 모두 비탈진 지붕을 ‘우진각지붕’이라고 해요. 1960년대 수리 때의 조사와 뒤이은 연구에서는, 원래 옆면에 삼각형 벽이 있는 팔작지붕이었다가 나중에 지금 모양으로 바뀌었다고 봅니다."},{"key":"tiles","title":"손으로 만든 기와","stages":[6],"master":[29],"text":"2013년 복구 때는 공장에서 찍은 기와 대신, 흙을 손으로 빚어 전통 가마에서 구운 기와를 얹었어요. 기와 만드는 장인을 ‘제와장’이라고 합니다. 손으로 만든 기와는 빛깔이 조금씩 달라요."},{"key":"figures","title":"지붕 위의 잡상","stages":[7],"master":[31],"text":"추녀마루에 줄지어 앉은 작은 흙 인형이 잡상이에요. 나쁜 기운을 막아 준다고 여겨 궁궐과 성문에 올렸습니다. 조선 시대 책 『어우야담』에는 잡상을 손오공이나 저팔계 같은 이름으로 불렀다는 이야기가 전해져요."},{"key":"doors","title":"쇠를 입힌 문짝","stages":[8],"master":[34],"text":"두꺼운 나무 문짝에 쇠판을 비늘처럼 촘촘히 박았어요. 불이나 무기에 쉽게 상하지 않게 한 것입니다. 문을 여닫고 지키는 일은 수문군이 맡았고, 요즘은 그 모습을 재현하는 행사가 열려요."},{"key":"paint","title":"단청","stages":[9],"master":[37],"text":"단청은 멋을 낼 뿐 아니라 나무를 습기와 벌레에서 지켜 주는 옷이에요. 2013년 복구 때는 옛 자료를 살펴, 그전보다 차분한 조선 전기의 색조를 따랐습니다."},{"key":"sign","title":"세로로 건 현판","stages":[9],"master":[38],"text":"성문 현판은 가로가 많지만 숭례문은 세로예요. 전해지는 이야기로는 관악산의 불기운을 누르려고 세워 걸었다고 합니다. 글씨는 세종의 형 양녕대군이 썼다고 옛 책에 적혀 있지만, 다른 이야기도 있어요."},{"key":"wall","title":"이어져 있던 성벽","stages":[10],"master":[39],"text":"숭례문은 홀로 선 문이 아니라 길이 약 18.6km인 한양도성의 일부였어요. 양옆 성벽은 1907년 무렵 헐렸고, 2013년 복구 때 문 가까운 부분을 다시 이어 쌓았습니다."}]},"beijing_temple":{"history":{"lede":"천단은 명나라와 청나라 황제가 하늘에 제사를 지내던 곳이고, 기년전은 그 안에서 한 해의 풍년을 빌던 전각이에요. 15세기 초에 처음 세워지고 19세기 말에 다시 지은 건물입니다.","timeline":[{"when":"15세기 초","text":"처음 세워졌어요. 그때는 네모난 전각이었고, 하늘과 땅에 함께 제사를 지냈습니다."},{"when":"16세기 중반","text":"지붕이 세 겹인 둥근 전각으로 새로 지었어요."},{"when":"18세기 중반","text":"지붕을 모두 푸른 기와로 바꾸고 ‘기년전’이라는 이름을 붙였어요."},{"when":"1889년","text":"벼락으로 난 불에 건물을 잃었습니다."},{"when":"19세기 말","text":"여러 해에 걸쳐 옛 모습대로 다시 지었어요. 지금 보는 건물이 이때 것입니다."},{"when":"1918년","text":"황제만 쓰던 제사 터가 공원이 되어 누구나 들어갈 수 있게 됐어요."}],"facts":["‘기년’은 풍년을 빈다는 뜻이에요.","돌 단까지 합친 높이는 약 38m입니다.","천단의 넓이는 약 273헥타르로, 큰 숲과 여러 제단이 함께 있어요.","기년전과 남쪽 제단 사이에는 곧고 긴 돌길이 놓여 있습니다."]},"spaces":[{"key":"grounds","title":"네모난 담과 둥근 담","stages":[0],"master":[2],"text":"천단을 두른 담은 남쪽이 네모나고 북쪽이 둥글어요. 하늘은 둥글고 땅은 네모나다는 옛사람들의 생각을 담은 것입니다. 기년전은 그 북쪽에 있고, 하늘에 제사를 지내던 둥근 제단은 남쪽에 있어요."},{"key":"terrace","title":"세 겹 돌 단","stages":[1],"master":[8],"text":"흰 돌로 쌓은 세 겹 단은 높이가 약 6m예요. 풍년을 비는 제단이라는 뜻으로 ‘기곡단’이라고 부릅니다. 전각이 이 단 한가운데에 서 있어서, 제사를 지내려면 세 번 계단을 올라야 했어요."},{"key":"stairs","title":"계단 가운데의 경사돌","stages":[2],"master":[10],"text":"남쪽과 북쪽 계단 한가운데에는 무늬를 새긴 비스듬한 돌이 있어요. 맨 위 단에는 용, 가운데 단에는 봉황, 아래 단에는 구름을 새겼습니다. 밟는 돌이 아니라서 오르내릴 때는 양옆 계단을 썼어요."},{"key":"stone","title":"바닥 한가운데의 용봉석","stages":[3],"master":[13],"text":"전각 바닥 한가운데에는 둥근 돌 하나가 박혀 있어요. 돌에 저절로 생긴 무늬가 용과 봉황처럼 보인다고 해서 ‘용봉석’이라고 부릅니다. 바로 위 천장에 새긴 용과 봉황과 짝을 이뤄요."},{"key":"four","title":"한가운데 네 기둥","stages":[4],"master":[15],"text":"안쪽의 가장 굵고 높은 기둥 네 개를 ‘용정주’라고 해요. 높이가 약 19m이고, 봄·여름·가을·겨울 사계절을 뜻한다고 합니다. 붉은 바탕에 금빛 무늬를 입혀 전각 안에서 가장 화려해요."},{"key":"ring","title":"열두 달과 열두 시","stages":[4],"master":[16],"text":"네 기둥 둘레로 열두 개씩 두 겹이 서 있어요. 안쪽은 열두 달, 바깥쪽은 옛날에 하루를 나누던 열두 시를 뜻하고, 둘을 합치면 스물네 절기가 된다고 풀이합니다. 농사의 때를 헤아리던 마음이 담긴 셈이에요."},{"key":"beams","title":"대들보가 없는 전각","stages":[5],"master":[18],"text":"이 전각에는 건물을 가로지르는 큰 대들보가 없어요. 대신 둥글게 이은 보로 기둥머리를 엮고, 스물여덟 기둥이 나누어 지붕을 받칩니다. 그래서 안에 들어서면 한가운데가 높이 트여 있어요."},{"key":"ceiling","title":"우물처럼 깊은 천장","stages":[6],"master":[23],"text":"작은 나무토막을 둥글게 겹겹이 짜 올려 만든 천장이에요. 가운데가 우물처럼 움푹 들어간 이런 천장을 ‘조정’이라고 합니다. 가장 안쪽에는 금빛 용과 봉황을 새겨 넣었어요."},{"key":"post","title":"꼭대기의 숨은 기둥","stages":[7],"master":[25],"text":"지붕 꼭대기 한가운데에는 ‘뇌공주’라는 짧은 기둥이 숨어 있어요. 둥근 지붕의 뼈대가 이 기둥으로 모입니다. 바닥까지 내려오지 않아서 아래에서는 천장에 가려 보이지 않아요."},{"key":"blue","title":"세 가지 색이던 지붕","stages":[8],"master":[30],"text":"16세기에 둥근 전각을 지었을 때는 세 지붕의 색이 달랐어요. 위는 푸른색, 가운데는 노란색, 아래는 녹색으로 하늘과 땅과 만물을 뜻했습니다. 18세기 중반에 모두 푸른색으로 바꾸었어요."},{"key":"rite","title":"풍년을 빌던 전각 안","stages":[9],"master":[33],"text":"황제는 음력 정월이면 이곳에 와서 풍년을 빌었어요. 제사 전 사흘 동안은 음식을 가리고 몸과 마음을 가다듬었습니다. 천단 안에는 이때 머물던 ‘재궁’이라는 작은 궁이 따로 있어요."},{"key":"trees","title":"늙은 측백나무 숲","stages":[10],"master":[38],"text":"천단에는 오래된 측백나무와 향나무가 3,500그루쯤 살아요. 300살이 넘은 나무만 1,000그루가 넘습니다. 줄기가 용 여러 마리처럼 뒤틀린 나무에는 ‘구룡백’이라는 이름이 붙었어요."}]}};
+/* ---------- 역사와 공간 이야기 ----------
+   The words live in stories.js. A story opens when the last of its stages is finished; finishing a landmark opens all of
+   its stories. Everything here is page elements and kit shapes, nothing is drawn on the canvas. */
+const STORY_KEY = 'landmark.story.v1';
+const story = { tell: true, open: {}, fresh: {}, id: '', back: null, timer: 0, wait: 0 };      // open, fresh: landmark id -> story keys
+const storiesOf = id => (STORIES[id] || { spaces: [] }).spaces;
+const storyIsOpen = (id, key) => done.has(id) || (story.open[id] || []).includes(key);
+const storyCount = id => storiesOf(id).filter(s => storyIsOpen(id, s.key)).length;
+const storyNow = () => ({ v: 1, tell: story.tell, open: story.open, fresh: story.fresh });
+const saveStory = () => store(STORY_KEY, JSON.stringify(storyNow()));
+function readStory(more) {
+  let own = null; try { own = JSON.parse(store(STORY_KEY) || 'null'); } catch (e) { /* not ours */ }
+  for (const d of [more, own]) {      // the browser's own copy has the last word on the switch
+    if (!d || d.v !== 1) continue;
+    if (typeof d.tell === 'boolean') story.tell = d.tell;
+    for (const k of ['open', 'fresh']) for (const l of LANDMARKS) if (d[k] && Array.isArray(d[k][l.id])) story[k][l.id] = storiesOf(l.id).map(s => s.key).filter(q => d[k][l.id].includes(q) || (story[k][l.id] || []).includes(q));
+  }
+  if (own && own.v === 1 && own.fresh) for (const l of LANDMARKS) story.fresh[l.id] = (story.fresh[l.id] || []).filter(q => (own.fresh[l.id] || []).includes(q) || !((own.open || {})[l.id] || []).includes(q));
+  for (const id of done) openStories(id, storiesOf(id), true);      // finished before there were stories
+  if (own || more || done.size) saveStory();
+}
+/* returns the ones that were still closed */
+function openStories(id, list, quiet) {
+  const had = story.open[id] || (story.open[id] = []), add = list.map(s => s.key).filter(k => !had.includes(k));
+  if (add.length) { had.push(...add); if (!quiet) (story.fresh[id] = story.fresh[id] || []).push(...add); saveStory(); storyDot(); }
+  return add;
+}
+const storyStages = s => S.lvl === MASTER_LVL ? s.master : s.stages;
+/* everything up to a stage that has been reached: after loading a game */
+function storyReach(n) { hideStoryCard(); openStories(LM.id, storiesOf(LM.id).filter(s => storyStages(s).length && Math.max(...storyStages(s)) < n)); storyDot(); }
+/* a stage has just been finished; the banner of the next one speaks first, then the card */
+function storyStage(n) {
+  const l = storiesOf(LM.id).filter(s => storyStages(s).length && Math.max(...storyStages(s)) === n); if (!l.length) return;
+  const add = openStories(LM.id, l); l.sort((a, b) => add.includes(b.key) - add.includes(a.key));
+  if (!story.tell) return;
+  hideStoryCard(); story.wait = setTimeout(() => showStoryCard(l), MG ? 4600 : 3100);
+}
+function showStoryCard(l) {
+  if (S.phase !== 'play' || !$('pause').hidden || !$('story').hidden) return;
+  const c = $('storyCard'); c.dataset.key = l[0].key;
+  $('storyCardT').textContent = l[0].title; $('storyCardP').textContent = l[0].text; $('storyMore').lastElementChild.textContent = l.length > 1 ? '더 보기 +' + (l.length - 1) : '더 보기';
+  c.hidden = false; c.classList.remove('on'); seatStoryCard(c); dressIn(c); requestAnimationFrame(() => c.classList.add('on'));
+  clearTimeout(story.timer); story.timer = setTimeout(hideStoryCard, 7000 + 260);
+}
+function hideStoryCard() { clearTimeout(story.timer); clearTimeout(story.wait); $('storyCard').classList.remove('on'); $('storyCard').hidden = true; }
+/* of the free places round the building, the one where the fewest open slots would lie underneath */
+function seatStoryCard(c) {
+  const W = window.innerWidth, H = window.innerHeight, port = H > W, R = id => $(id).getBoundingClientRect(), hud = R('hud'), tools = R('tools'), tray = R('tray'), ins = R('inspect'), spots = [];
+  const top0 = Q.perf ? 34 : 10, tall = w => { c.style.width = Math.round(w) + 'px'; return c.offsetHeight; };
+  if (port) { const w = Math.min(366, W - 24), h = tall(w), x = (W - w) / 2; spots.push([x, hud.bottom + 9, w, h], [x, tools.top - 16 - h, w, h]); }
+  else {
+    const r = tray.left - 20, l = hud.right + 10, w = Math.min(356, r - l), h = tall(w), n = Math.min(232, r - ins.right - 12), hn = tall(n);
+    spots.push([r - w, top0, w, h], [r - w, H - 14 - h, w, h], [r - n, top0, n, hn], [r - n, H - 14 - hn, n, hn], [hud.bottom + 6 + hn < tools.top - 8 ? ins.right + 10 : Math.max(ins.right, tools.right + 12) + 10, hud.bottom + 6, n, hn]);
+  }
+  const v = new THREE.Vector3(), box = new THREE.Box3(), slots = [];
+  camera.updateMatrixWorld();
+  for (const g of ghosts) {
+    const p = g.userData.piece; if (MG && !isReady(g)) continue;
+    let a = 1e9, b = 1e9, e = -1e9, f = -1e9; box.setFromObject(g);
+    for (let i = 0; i < 8; i++) { v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera); const x = (v.x + 1) * W / 2, y = (1 - v.y) * H / 2; a = Math.min(a, x); e = Math.max(e, x); b = Math.min(b, y); f = Math.max(f, y); }
+    slots.push([a, b, e, f, p.key === sel ? 3 : 1]);
+  }
+  let best = null, low = 1e9;
+  for (const s of spots) {
+    let sum = 0; for (const [a, b, e, f, m] of slots) sum += m * Math.max(0, Math.min(e, s[0] + s[2]) - Math.max(a, s[0])) * Math.max(0, Math.min(f, s[1] + s[3]) - Math.max(b, s[1])) / Math.max(1, (e - a) * (f - b));
+    if (sum < low - 0.05) { low = sum; best = s; }
+  }
+  c.style.width = Math.round(best[2]) + 'px'; c.style.left = Math.round(best[0]) + 'px'; c.style.top = Math.round(Math.max(6, best[1])) + 'px';
+}
+function storyDot() {
+  const n = (story.fresh[LM.id] || []).length, has = !!STORIES[LM.id];
+  $('storyDot').hidden = !n; $('bookBtn').hidden = $('storyBtn').hidden = $('rStory').hidden = !has;
+  $('bookBtn').setAttribute('aria-label', '이야기 읽기' + (n ? ', 새 이야기 ' + n + '개' : ''));
+}
+/* ---- the sheet ---- */
+function renderStory(id) {
+  const s = STORIES[id], h = s.history, l = LANDMARKS.find(q => q.id === id), fresh = story.fresh[id] || [];
+  $('storyT').textContent = l.displayName; $('storyT').classList.toggle('long', l.displayName.length > 8);
+  $('storyN').textContent = storyCount(id) + '/' + s.spaces.length;
+  $('storyBody').innerHTML = '<section id="stHist"><p class="st-lede">' + h.lede + '</p><ol class="st-line">' +
+    h.timeline.map((t, i) => '<li><b class="tag" data-k="tag" data-c="' + ['teal', 'terra', 'olive'][i % 3] + '" data-s="' + (i + 2) + '">' + t.when + '</b><p>' + t.text + '</p></li>').join('') + '</ol>' +
+    '<h3 class="sign">알아두면 재밌는 사실</h3><ul class="st-facts">' + h.facts.map(f => '<li><span class="ic" data-k="token" data-c="orange" data-s="3">' + ico('bulb') + '</span><p>' + f + '</p></li>').join('') + '</ul></section>' +
+    '<section id="stSpaces"><h3 class="sign">공간 이야기</h3><div class="st-spaces">' + s.spaces.map(q => {
+      const on = storyIsOpen(id, q.key);
+      return '<article class="st-space' + (on ? '' : ' off') + '" data-key="' + q.key + '"><span class="ic" data-k="token" data-c="' + (on ? 'olive' : 'slate') + '" data-s="2">' + ico(on ? 'book' : 'lock') + '</span><div><h4 class="sign">' + q.title + (on && fresh.includes(q.key) ? '<i class="st-new">새 이야기</i>' : '') + '</h4><p>' + (on ? q.text : '지으면 열려요') + '</p></div></article>';
+    }).join('') + '</div></section>';
+}
+function openStory(id, key) {
+  if (!STORIES[id]) return;
+  wake(); hideStoryCard(); if (S.phase === 'play') saveMaster();
+  story.id = id; story.back = document.activeElement; renderStory(id);
+  $('story').hidden = false; dressIn($('story')); $('storyBody').scrollTop = 0;
+  if (key) { const e = key === '*' ? $('stSpaces') : $('storyBody').querySelector('[data-key="' + key + '"]'); if (e) { storyTo(e); if (key !== '*') e.classList.add('here'); } }
+  storyTab();
+  if ((story.fresh[id] || []).length) { story.fresh[id] = []; saveStory(); } storyDot();
+  $('storyClose').focus({ preventScroll: true });
+}
+const storyTo = e => { const b = $('storyBody'); b.scrollTop += e.getBoundingClientRect().top - b.getBoundingClientRect().top - 6; };
+function storyTab() {
+  const b = $('storyBody'), on = $('stSpaces').getBoundingClientRect().top - b.getBoundingClientRect().top < b.clientHeight * 0.4;
+  for (const [id, sel] of [['stTabH', !on], ['stTabS', on]]) { const t = $(id), c = sel ? 'teal' : 'paper'; if (t.dataset.c !== c) { t.dataset.c = c; dress(t); } t.classList.toggle('on', sel); }
+}
+function closeStory() { if ($('story').hidden) return; $('story').hidden = true; $('storyBody').innerHTML = ''; settleQ(10); if (story.back && story.back.isConnected && story.back.offsetWidth) story.back.focus({ preventScroll: true }); }
+$('storyBtn').addEventListener('click', () => openStory(LM.id));
+$('bookBtn').addEventListener('click', () => { if (S.phase === 'play') openStory(LM.id, (story.fresh[LM.id] || [])[0] || '*'); });
+$('rStory').addEventListener('click', () => openStory(LM.id, '*'));
+$('storyClose').addEventListener('click', closeStory);
+$('story').addEventListener('click', e => { if (e.target === $('story')) closeStory(); });
+$('stTabH').addEventListener('click', () => { $('storyBody').scrollTop = 0; storyTab(); });
+$('stTabS').addEventListener('click', () => { storyTo($('stSpaces')); storyTab(); });
+$('storyBody').addEventListener('scroll', storyTab, { passive: true });
+$('storyMore').addEventListener('click', e => { e.stopPropagation(); openStory(LM.id, $('storyCard').dataset.key); });
+$('storyCard').addEventListener('click', hideStoryCard);
+/* a piece dragged from the rack towards the card: the card gives way */
+let storyDown = false;
+window.addEventListener('pointerdown', e => { storyDown = !$('storyCard').hidden && !$('storyCard').contains(e.target); }, true);
+window.addEventListener('pointermove', e => {
+  if (!storyDown || !e.buttons || $('storyCard').hidden) return;
+  const r = $('storyCard').getBoundingClientRect(); if (e.clientX > r.left - 20 && e.clientX < r.right + 20 && e.clientY > r.top - 20 && e.clientY < r.bottom + 20) hideStoryCard();
+}, true);
+$('story').addEventListener('keydown', e => {
+  e.stopPropagation();      // the land listens for Escape too
+  if (e.key === 'Escape') closeStory();
+  else if (e.key === 'Tab') { const l = [...$('story').querySelectorAll('button,#storyBody')], i = l.indexOf(document.activeElement), n = i + (e.shiftKey ? -1 : 1); if (i < 0 || n < 0 || n >= l.length) { e.preventDefault(); l[n < 0 ? l.length - 1 : 0].focus(); } }
+});
+$('tellSw').addEventListener('click', () => { story.tell = !story.tell; if (!story.tell) hideStoryCard(); saveStory(); renderPause(); });
+window.addEventListener('resize', () => { if (!$('storyCard').hidden) requestAnimationFrame(() => { if (!$('storyCard').hidden) { seatStoryCard($('storyCard')); dressIn($('storyCard')); } }); });
+
 /* =========================================================
    5. Boot (keeps a game in progress across page updates)
    ========================================================= */
@@ -6998,7 +7136,7 @@ function start(data) {
   data = data || {};
   { const c = Array.isArray(data.cyc) ? data.cyc : [data.pal, 0]; if (SKY[c[0]]) { cyc.i = S.pal = c[0]; cyc.t = Math.max(0, Math.min(HOLD + BLEND, +c[1] || 0)); } }      // older saves had a fixed sky
   if (data.muted) S.muted = true;
-  readDone(data.done); readLand(data); readMasters(data.masters);
+  readDone(data.done); readLand(data); readMasters(data.masters); readStory(data.story);
   if (data.model >= 7) LM = LANDMARKS.find(l => l.id === data.lm) || LM;      // older saves are all the first landmark
   cam.theta = LM.view;
   if (LEVELS[data.lvl]) S.lvl = data.lvl;
@@ -7022,7 +7160,7 @@ function start(data) {
 showPerf();
 const hot = window.landmarkHost && window.landmarkHost.hot; if (window.landmarkHost) window.landmarkHost.kit = { dressIn };
 const hotSnap = () => (saveMaster(), {
-  model: 10, masters: Object.assign({}, masters), done: [...done], land: landNow(), landAt, sel, lm: LM.id, lvl: S.lvl, ord: S.ord, phase: S.phase, pal: S.pal, cyc: [cyc.i, Math.round(cyc.t * 10) / 10], placed: MG ? [] : S.placed.slice(), miss: S.miss, combo: S.combo,
+  model: 10, masters: Object.assign({}, masters), story: storyNow(), done: [...done], land: landNow(), landAt, sel, lm: LM.id, lvl: S.lvl, ord: S.ord, phase: S.phase, pal: S.pal, cyc: [cyc.i, Math.round(cyc.t * 10) / 10], placed: MG ? [] : S.placed.slice(), miss: S.miss, combo: S.combo,
   maxCombo: S.maxCombo, score: S.score, hints: S.hints, elapsed: S.elapsed, muted: S.muted
 });
 if (hot && hot.snapshot) hot.snapshot(hotSnap);
