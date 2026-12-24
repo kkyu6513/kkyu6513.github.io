@@ -5392,7 +5392,7 @@ function dress(el) {
   el.insertAdjacentHTML('afterbegin', '<svg class="k" width="' + w + '" height="' + h + '" aria-hidden="true">' + SHAPE[k](w, h, c, +el.dataset.s || 1) + '</svg>');
 }
 const kitRO = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => dress(e.target))) : null;
-function dressIn(root) { root.querySelectorAll('[data-k]').forEach(el => { dress(el); if (kitRO) kitRO.observe(el); }); }
+function dressIn(root) { root.querySelectorAll('[data-k]').forEach(el => { dress(el); if (kitRO) kitRO.observe(el, { box: 'border-box' }); }); }
 
 /* ---------- glyphs: 28px grid, chunky and a little wobbly, cream over a darker offset copy ---------- */
 const st = (d, w) => '<path d="' + d + '" fill="none" stroke="currentColor" stroke-width="' + (w || 4.6) + '" stroke-linecap="round" stroke-linejoin="round"/>';
@@ -5407,6 +5407,7 @@ const GLYPH = {
   bulb: fl('M14.100 3.400C18.900 3.300 21.700 6.700 21.500 10.500C21.300 13.800 18.700 15 18.200 18.200L10.200 18.300C9.700 15.200 6.800 13.900 6.700 10.400C6.600 6.500 9.500 3.500 14.100 3.400Z') + st('M11 22.200L17.300 22', 2.6) + st('M12.600 25.400L15.800 25.300', 2.4) + '<path d="M10.300 10.700C10.300 8.500 11.600 7.200 13.700 7" fill="none" stroke="var(--sh)" stroke-width="1.900" stroke-linecap="round"/>',
   sound: fl('M4.300 10.800L8.400 10.600L14.200 5.400L14.400 22.700L8.300 17.700L4.200 17.600Z') + st('M18.400 10.600C20 12.500 20.100 15.500 18.500 17.600', 2.8) + st('M21.900 7.200C25.200 10.900 25.300 17 22 21', 2.8),
   mute: fl('M4.300 10.800L8.400 10.600L14.200 5.400L14.400 22.700L8.300 17.700L4.200 17.600Z') + st('M18.900 11L25 17.300M24.800 10.900L18.800 17.400', 3.2),
+  coin: '<path fill="currentColor" fill-rule="evenodd" d="M14.200 2.400C21 2.200 25.700 7.300 25.600 14C25.500 20.800 20.700 25.700 13.900 25.600C7.200 25.500 2.400 20.600 2.500 13.900C2.600 7.300 7.500 2.600 14.200 2.400ZM14.100 7.200L12.200 11.500L7.600 12L11.100 15.100L10 19.800L14.200 17.300L18.300 19.700L17.200 15L20.600 11.900L16 11.500Z"/>',
   bolt: fl('M16.600 2.900L6.500 15.300L12.600 15.600L10.500 25L21.700 11.900L15.300 11.700Z'),
   cup: fl('M8.300 4.300L19.900 4.100C20.200 9.900 18.500 14.700 14.200 15C9.800 14.800 8.100 10 8.300 4.300Z') + st('M7.800 6.700C2.900 6.200 4.300 12.200 9.300 12.300M20.400 6.600C25.300 6.200 23.700 12.300 18.900 12.200', 2.4) + st('M14.100 15V20.500', 3.6) + fl('M9.300 21.700L19 21.500L19.700 24.200L8.700 24.300Z'),
   helmet: fl('M4.700 19.600C4.300 11.800 8 6.900 11.300 6L11.200 4.300L16.900 4.200L17 5.900C20.600 7 23.900 11.700 23.500 19.500Z') + st('M3.200 21.600L25 21.400', 3.4) + '<path d="M11.300 6.500L11.600 13.400M16.900 6.400L16.600 13.300" fill="none" stroke="var(--sh)" stroke-width="1.700" stroke-linecap="round"/>',
@@ -5531,6 +5532,7 @@ function renderInspector() {
   ins.dirty = true;
   for (const id of ['insName', 'bigName']) { const t = pieceName(p); $(id).textContent = t; $(id).classList.toggle('long', t.length > 8); }
   for (const id of ['insN', 'bigN']) { $(id).lastElementChild.textContent = '×' + n; dress($(id)); }
+  dress($('insWell'));      // a name on two lines makes the well lower: its shape follows at once, not only when the next frame finds a new size
 }
 function openBig() {
   if (!ins.p || ins.open) return;
@@ -6021,7 +6023,7 @@ function saveMaster() {
   if (!MG || S.phase !== 'play' || !S.placed.length) return;
   const l = BY_STAGE[stage], acts = []; l.forEach((a, i) => { if (placedSet.has(a.id)) acts.push(i); });
   const s = masters[LM.id] = { v: 1, at: Date.now(), n: STAGES.length, c: PIECES.length, stage, acts, sel, elapsed: Math.round(S.elapsed) };
-  for (const k of ['miss', 'combo', 'maxCombo', 'score', 'hints']) s[k] = S[k];
+  for (const k of ['miss', 'combo', 'maxCombo', 'score', 'hints']) s[k] = S[k]; putPurse(s);
   store(MASTER_KEY + LM.id, JSON.stringify(s));
 }
 function clearMaster(id) { delete masters[id]; try { localStorage.removeItem(MASTER_KEY + id); } catch (e) { /* private mode */ } }
@@ -6038,7 +6040,7 @@ function startMaster(save) {
     if (save) {
       const fits = save.n === STAGES.length && save.c === PIECES.length, s = Math.max(0, Math.min(STAGES.length - 1, save.stage));
       S.placed = [].concat(...BY_STAGE.slice(0, s).map(l => l.map(a => a.id)), fits ? save.acts.filter(i => BY_STAGE[s][i]).map(i => BY_STAGE[s][i].id) : []);
-      for (const k of ['miss', 'combo', 'maxCombo', 'score', 'hints', 'elapsed']) S[k] = +save[k] || 0;
+      for (const k of ['miss', 'combo', 'maxCombo', 'score', 'hints', 'elapsed']) S[k] = +save[k] || 0; readPurse(save);
       resume(typeof save.sel === 'string' ? save.sel : null);
       if (S.phase === 'play') toast(STAGES[stage].name, 4500, 'stage');
       cam.theta = LM.view; aim(LM.view, 1.15);
@@ -6141,7 +6143,7 @@ function readPlays(more, at) {
 function savePlay() {
   if (MG || S.phase !== 'play' || !S.placed.length || S.placed.length >= PIECES.length) return;
   const s = plays[LM.id] = { v: 1, at: Date.now(), lvl: S.lvl, ord: S.ord, n: STAGES.length, c: PIECES.length, placed: [...S.placed], sel, elapsed: Math.round(S.elapsed * 10) / 10 };
-  for (const k of ['miss', 'combo', 'maxCombo', 'score', 'hints']) s[k] = S[k];
+  for (const k of ['miss', 'combo', 'maxCombo', 'score', 'hints']) s[k] = S[k]; putPurse(s);
   store(PLAY_KEY + LM.id, JSON.stringify(s)); stampPlay(s.at);
 }
 function clearPlay(id) { delete plays[id]; try { localStorage.removeItem(PLAY_KEY + id); } catch (e) { /* private mode */ } stampPlay(Date.now()); }
@@ -6157,7 +6159,7 @@ function loadPlay(s) {
   if (loaded !== loadKey(S.lvl, S.ord)) { loadModel(S.lvl, S.ord); applyPalette(); }
   if (s.n !== STAGES.length || s.c !== PIECES.length) { clearPlay(LM.id); return false; }
   S.placed = s.placed.slice();
-  for (const k of ['miss', 'combo', 'maxCombo', 'score', 'hints', 'elapsed']) S[k] = +s[k] || 0;
+  for (const k of ['miss', 'combo', 'maxCombo', 'score', 'hints', 'elapsed']) S[k] = +s[k] || 0; readPurse(s);
   resume(typeof s.sel === 'string' ? s.sel : null);
   return true;
 }
@@ -6346,6 +6348,33 @@ $('insGo').addEventListener('pointerdown', e => e.stopPropagation());      // th
 SAGRADA.LOOK = [[/^파사드 구조/, 1.96, 0.5, true], [/^창틀 아치 틀 세/, 2.36, 0.4], [/^창틀 돌/, 1.18, 0.62], [/^서쪽 파사드/, 3.93, 0.62, true], [/^파사드 조각/, 3.14, 1.4, true], [/과일/, 0, 0.5, true], [/^창살과/, 1.96, 0.62]];
 PARIS_GOTHIC.LOOK = [[/^창 트레이서리/, 4.71, 1.4, true], [/^납선과/, 5.11, 1.4, true]];
 SEOUL_GATE.LOOK = [[/^창호·/, 1.96, 1.4], [/^단청과 현판/, 1.96, 1.4]];
+/* ---------- points: every right place earns, a hint costs. One purse per game, saved with it. All the numbers are here ---------- */
+const POINTS = { place: 10, streak: 2, streakMax: 10, stage: 30, clean: 30, hint: [150, 200, 250, 300], more: 1.5, round: 5 };
+const PURSE = ['pts', 'earned', 'used', 'sMiss', 'sHint'];      // in the purse, earned in all, hints used, and this stage's slips and hints
+const basePrice = () => POINTS.hint[S.lvl], hintPrice = () => Math.round(basePrice() * Math.pow(POINTS.more, S.sHint) / POINTS.round) * POINTS.round;
+const newPurse = () => { S.pts = basePrice(); S.earned = S.used = S.sMiss = S.sHint = 0; };
+/* a kept game; one from before the points brings its hints along at the plain price */
+function readPurse(s) { for (const k of PURSE) S[k] = Math.max(0, Math.round(+s[k]) || 0); if (typeof s.pts !== 'number') S.pts = Math.max(0, +s.hints || 0) * basePrice(); }
+const putPurse = s => { for (const k of PURSE) s[k] = S[k]; };
+const placePoints = n => POINTS.place + Math.min(POINTS.streakMax, POINTS.streak * (n - 1));      // n: how many right ones in a row, this one included
+function earn(n) { S.pts += n; S.earned += n; return n; }
+/* a stage is done: more for one without a slip. The price of a hint starts afresh */
+function stagePoints() { const n = earn(POINTS.stage + (S.sMiss ? 0 : POINTS.clean)); S.sMiss = S.sHint = 0; return n; }
+function renderPurse() {
+  const c = hintPrice(), ok = S.pts >= c, b = $('hintBtn'), was = $('pts').dataset.n; $('pts').innerHTML = digits(S.pts); $('pts').dataset.n = S.pts; if (String(S.pts).length !== String(was || '').length) dress($('ptsTag')); $('ptsTag').setAttribute('aria-label', '포인트 ' + S.pts);
+  if ($('hintN').textContent !== String(c)) { $('hintN').textContent = c; dress($('hintN').parentNode); }
+  b.setAttribute('aria-disabled', !ok); b.classList.toggle('short', !ok); if (b.dataset.c !== (ok ? 'orange' : 'slate')) { b.dataset.c = ok ? 'orange' : 'slate'; dress(b); }
+  b.setAttribute('aria-label', '힌트, ' + c + '포인트' + (ok ? '' : ', ' + (c - S.pts) + '포인트 모자람'));
+}
+function payHint() {
+  const c = hintPrice(); if (S.pts < c) { toast((c - S.pts) + '포인트 모자라요. 맞추면 쌓여요', 2200, 'wait'); tone(294, 0.12, 'sine', 0.07); return false; }
+  S.pts -= c; S.sHint++; S.used++; return true;
+}
+/* "+12" rises beside the piece and is gone */
+function gainPop(p, n, at) {
+  if (reduceMotion) return; const e = $('gain'), g = at; g.project(camera); const x = Math.max(FREE.l + 24, Math.min(FREE.r - 24, (g.x * 0.5 + 0.5) * window.innerWidth + 26)), y = Math.max(FREE.t + 30, Math.min(FREE.b - 10, (0.5 - g.y * 0.5) * window.innerHeight - 26));
+  e.textContent = '+' + n; e.style.left = x + 'px'; e.style.top = y + 'px'; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop');
+}
 /* ---------- the time of day: one clock for the whole page ----------
    Day, sunset and night each hold for five minutes and then melt into the next. The vertices carry only a role
    and a shade, so a blend is one small array of uniforms per frame, never a repaint of the model. */
@@ -6445,9 +6474,7 @@ function updateHud() {
   $('stepName').style.fontSize = MG ? '' : STAGES[stage].name.length > 9 ? '12px' : STAGES[stage].name.length > 7 ? '14px' : '';
   $('miss').innerHTML = digits(S.miss);
   $('time').innerHTML = digits(fmt(S.elapsed));
-  $('hintN').textContent = S.hints;
-  $('hintBtn').disabled = S.hints <= 0; $('hintBtn').dataset.c = S.hints > 0 ? 'orange' : 'slate'; dress($('hintBtn'));
-  $('hintBtn').setAttribute('aria-label', '힌트, ' + S.hints + '번 남음');
+  renderPurse();
   $('soundIc').innerHTML = ico(S.muted ? 'mute' : 'sound'); $('soundBtn').dataset.c = S.muted ? 'brown' : 'teal'; dress($('soundBtn'));
   $('soundBtn').setAttribute('aria-label', S.muted ? '소리 켜기' : '소리 끄기');
   const all = BY_STAGE.reduce((s, ps) => s + ps.filter(p => placedSet.has(p.id)).length / ps.length, 0) / STAGES.length;
@@ -6521,7 +6548,7 @@ function setPhase(p) { redraw(); resetFocus();
   document.body.classList.toggle('on-land', p === 'land');
   canvas.setAttribute('aria-label', p === 'land' ? '내 땅. 한 손가락으로 이동, 두 손가락으로 확대와 회전' : '3D 조립 화면. 드래그로 회전, 두 손가락으로 확대');
   document.body.classList.toggle('playing', p === 'play'); document.body.classList.toggle('master', p === 'play' && !!MG);
-  $('coachText').textContent = MG ? '진한 선은 지금 할 자리, 흐린 선은 아직 차례가 아닌 자리, 점선은 안쪽에 가려진 자리예요. 안 보이면 ‘자리 보기’를 누르세요.' : '놓을 조각은 자동으로 골라집니다. 맞는 자리를 찾아 탭하세요. 점선은 안쪽에 가려진 자리예요. 안 보이면 ‘자리 보기’를 누르세요.';
+  $('coachText').textContent = MG ? '진한 선은 지금 할 자리, 흐린 선은 아직 아닌 자리, 점선은 안쪽에 가려진 자리예요. 안 보이면 ‘자리 보기’를 누르세요. 맞출수록 쌓이는 포인트로 힌트를 볼 수 있어요.' : '맞는 자리를 찾아 탭하세요. 점선은 안쪽에 가려진 자리예요. 안 보이면 ‘자리 보기’를 누르세요. 맞출수록 포인트가 쌓이고, 포인트로 힌트를 볼 수 있어요.';
   $('picker').hidden = p !== 'intro';
   $('inspect').hidden = p !== 'play';
   $('landBtn').hidden = !done.size; storyDot(); if (p !== 'play') hideStoryCard();
@@ -6541,7 +6568,7 @@ function startGame(ready) {
   if (S.lvl === MASTER_LVL && ready !== true) { startMaster(null); return; }      // cutting the plan takes a moment: behind a sheet
   if (S.lvl !== MASTER_LVL) clearPlay(LM.id);      // asked first, or nothing there
   S.placed = []; placedSet = new Set();
-  S.miss = 0; S.combo = 0; S.maxCombo = 0; S.score = 0; S.hints = LEVELS[S.lvl].hints; S.elapsed = 0;
+  S.miss = 0; S.combo = 0; S.maxCombo = 0; S.score = 0; newPurse(); S.elapsed = 0;
   sel = null; stage = 0;
   if (loaded !== loadKey(S.lvl, S.ord)) { loadModel(S.lvl, S.ord); applyPalette(); }
   clearSolids(); if (MG) MG.stale = true;
@@ -6571,11 +6598,13 @@ function place(g) {
   placedSet.add(p.id); S.placed.push(p.id);
   clearHint(); addSolid(p, true); dropOutline(g);
   S.combo++; S.maxCombo = Math.max(S.maxCombo, S.combo);
-  S.score += Math.round(100 * (1 + Math.min(S.combo - 1, 20) * 0.1));
+  let won = earn(placePoints(S.combo)); const spot = slotSpot(g).c;
   if (MG) sfxMaster(p); else sfxSnap(S.combo);
   buzz(12);
   if (S.combo >= 5 && S.combo % 5 === 0) comboPop(S.combo);
   $('coach').hidden = true;
+  if (!ghosts.length) won += stagePoints();
+  gainPop(p, won, spot);
   if (!ghosts.length) {
     if (stage < STAGES.length - 1) {
       storyStage(stage); stage++;
@@ -6589,7 +6618,7 @@ function place(g) {
   fit();
 }
 function wrong(g) {
-  S.miss++; S.combo = 0; savePlay();
+  S.miss++; S.sMiss++; S.combo = 0; savePlay();
   g.userData.bad = performance.now() + 380;
   g.material.color.setRGB(1.6, 0.25, 0.25);
   setTimeout(() => g.material.color.setRGB(1, 1, 1), 380);
@@ -6599,11 +6628,12 @@ function wrong(g) {
   updateHud();
 }
 function useHint() {
-  if (S.phase !== 'play' || S.hints <= 0 || !ghosts.length || (hint.key === sel && hinting(performance.now()))) return;
+  if (S.phase !== 'play' || !ghosts.length || (hint.key === sel && hinting(performance.now()))) return;
+  if (!payHint()) return;
   wake();
   if (MG && !canPlace(sel)) { sel = nextKey(sel); renderTray(); showCard(true); }
   clearHint(); hint.key = sel; hint.job = hintJob();
-  S.hints--; savePlay();
+  saveGame();
   toast(MG && MG.removing ? '들썩이는 것을 걷어 내세요' : MG ? '들썩이는 자리예요' : '들썩이는 자리에 끼우세요', 1600, 'hint');
   tone(880, 0.12, 'sine', 0.1);
   updateHud();
@@ -6623,7 +6653,7 @@ function finish(quiet) {
   $('rTime').textContent = fmt(S.elapsed);
   $('rMiss').textContent = S.miss;
   $('rCombo').textContent = S.maxCombo;
-  $('rScore').textContent = S.score.toLocaleString('ko-KR');
+  $('rScore').textContent = S.earned.toLocaleString('ko-KR'); $('rHint').textContent = S.used + '번';
   const prev = +store(bestKey()) || 0;
   const t = Math.max(1, Math.floor(S.elapsed));
   if (!quiet && (!prev || t < prev)) { store(bestKey(), String(t)); $('rBest').textContent = '새 최고 기록입니다'; }
@@ -8162,7 +8192,7 @@ window.addEventListener('resize', () => { if (!$('storyCard').hidden) requestAni
 /* ---------- more cards than fit on the picker: a round arrow at the edge says so, and takes the rack along ---------- */
 function pickerMore() {
   const b = $('lmCards'); if ($('picker').hidden) return;
-  const row = window.innerHeight > window.innerWidth, at = row ? b.scrollLeft : b.scrollTop, max = row ? b.scrollWidth - b.clientWidth : b.scrollHeight - b.clientHeight;
+  const row = window.innerHeight > window.innerWidth; $('picker').classList.remove('more'); const over = row ? b.scrollWidth > b.clientWidth + 14 : b.scrollHeight > b.clientHeight + 14; $('picker').classList.toggle('more', over); const at = row ? b.scrollLeft : b.scrollTop, max = row ? b.scrollWidth - b.clientWidth : b.scrollHeight - b.clientHeight;
   for (const [id, on] of [['lmPrev', at > 14], ['lmNext', at < max - 14]]) { const e = $(id), was = e.hidden; e.hidden = !on; if (on && was) dressIn(e.parentNode); }
 }
 for (const [id, s] of [['lmPrev', -1], ['lmNext', 1]]) $(id).addEventListener('click', () => { const b = $('lmCards'), row = window.innerHeight > window.innerWidth, d = s * (row ? b.clientWidth : b.clientHeight) * 0.6; b.scrollBy({ [row ? 'left' : 'top']: d, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); });
@@ -8192,7 +8222,7 @@ function start(data) {
   if (live && kept) { if (!loadPlay(kept)) toIntro(); }
   else if (live && Array.isArray(data.placed)) {
     S.placed = data.placed.filter(id => PIECES[id]);
-    for (const k of ['miss', 'combo', 'maxCombo', 'score', 'hints', 'elapsed']) if (typeof data[k] === 'number') S[k] = data[k];
+    for (const k of ['miss', 'combo', 'maxCombo', 'score', 'hints', 'elapsed']) if (typeof data[k] === 'number') S[k] = data[k]; readPurse(data);
     resume(typeof data.sel === 'string' ? data.sel : null); savePlay();      // a game from before the slots moves into its own
   } else {
     toIntro();
@@ -8205,7 +8235,7 @@ const hot = window.landmarkHost && window.landmarkHost.hot; if (window.landmarkH
 const hotSnap = () => (saveGame(), {
   at: Date.now(), plays: Object.assign({}, plays),
   model: 10, masters: Object.assign({}, masters), story: storyNow(), done: [...done], land: landNow(), landAt, sel, lm: LM.id, lvl: S.lvl, ord: S.ord, phase: S.phase, pal: S.pal, cyc: [cyc.i, Math.round(cyc.t * 10) / 10], placed: MG ? [] : S.placed.slice(), miss: S.miss, combo: S.combo,
-  maxCombo: S.maxCombo, score: S.score, hints: S.hints, elapsed: S.elapsed, muted: S.muted
+  maxCombo: S.maxCombo, score: S.score, hints: S.hints, pts: S.pts, earned: S.earned, used: S.used, sMiss: S.sMiss, sHint: S.sHint, elapsed: S.elapsed, muted: S.muted
 });
 if (hot && hot.snapshot) hot.snapshot(hotSnap);
 if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);

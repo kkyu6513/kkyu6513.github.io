@@ -33,7 +33,7 @@
 <meta name="twitter:description" content="조각을 맞춰 세계의 랜드마크를 뚝딱 세우는 3D 퍼즐">
 <meta name="twitter:image" content="https://kkyu6513.github.io/landmark/og.jpg">
 <link rel="stylesheet" href="fonts/fonts.2d298c1229.css">
-<link rel="stylesheet" href="assets/style.006b76baee.css">
+<link rel="stylesheet" href="assets/style.4339e6f129.css">
 </head>
 <body>
 <div id="stars-bg" aria-hidden="true"></div>
@@ -51,13 +51,15 @@
   <div class="stats">
     <div class="tag t" data-k="tag" data-c="teal" data-s="2" aria-label="시간"><u data-i="glass"></u><b id="time">0:00</b></div>
     <div class="tag m" data-k="tag" data-c="red" data-s="6" aria-label="실수"><u data-i="x"></u><b id="miss">0</b></div>
+    <div class="tag p" id="ptsTag" data-k="tag" data-c="olive" data-s="4" aria-label="포인트"><u data-i="coin"></u><b id="pts">0</b></div>
   </div>
   <div id="pips" data-k="bar" role="progressbar" aria-label="전체 진행" aria-valuemin="0" aria-valuemax="100"><div id="pipFill"></div></div>
 </header>
 
 <div id="combo" data-k="flag" data-c="olive" data-s="3" aria-hidden="true"></div>
 <div id="toast" data-k="flag" data-c="red" data-s="5" role="status" aria-live="polite"></div>
-<p class="coach" id="coach" data-k="note" data-s="4" hidden><span class="ic" data-k="token" data-c="terra" data-s="2"><u data-i="ask"></u></span><span id="coachText">놓을 조각은 자동으로 골라집니다. 맞는 자리를 찾아 탭하세요. 점선은 안쪽에 가려진 자리예요. 안 보이면 ‘자리 보기’를 누르세요.</span></p>
+<p class="coach" id="coach" data-k="note" data-s="4" hidden><span class="ic" data-k="token" data-c="terra" data-s="2"><u data-i="ask"></u></span><span id="coachText">맞는 자리를 찾아 탭하세요. 점선은 안쪽에 가려진 자리예요. 안 보이면 ‘자리 보기’를 누르세요. 맞출수록 포인트가 쌓이고, 포인트로 힌트를 볼 수 있어요.</span></p>
+<div id="gain" class="sign" aria-hidden="true"></div>
 
 <div id="tools" hidden>
   <button class="tool press" id="pauseBtn" type="button" data-k="jelly" data-c="brown" data-s="4" aria-label="잠깐 멈춤"><u data-i="pause"></u></button>
@@ -118,7 +120,8 @@
         <div><span class="ic" data-k="token" data-c="teal" data-s="1"><u data-i="glass"></u></span><dt>시간</dt><dd class="sign" id="rTime">0:00</dd></div>
         <div><span class="ic" data-k="token" data-c="red" data-s="2"><u data-i="x"></u></span><dt>실수</dt><dd class="sign" id="rMiss">0</dd></div>
         <div><span class="ic" data-k="token" data-c="olive" data-s="3"><u data-i="bolt"></u></span><dt>최고 콤보</dt><dd class="sign" id="rCombo">0</dd></div>
-        <div><span class="ic" data-k="token" data-c="terra" data-s="4"><u data-i="cup"></u></span><dt>점수</dt><dd class="sign" id="rScore">0</dd></div>
+        <div><span class="ic" data-k="token" data-c="orange" data-s="5"><u data-i="bulb"></u></span><dt>쓴 힌트</dt><dd class="sign" id="rHint">0</dd></div>
+        <div><span class="ic" data-k="token" data-c="terra" data-s="4"><u data-i="coin"></u></span><dt>포인트</dt><dd class="sign" id="rScore">0</dd></div>
       </dl>
       <button class="tag press" id="rStory" type="button" data-k="tag" data-c="teal" data-s="5"><u data-i="book"></u><b id="rStoryN"></b><span>읽기</span></button></div>
     </div>
@@ -193,7 +196,7 @@
 
 <script src="assets/three-r128.9274bbcec8.min.js"></script>
 <script src="assets/host.d172bee1bb.js"></script>
-<script src="assets/game.f640dc8ed3.js"></script>
+<script src="assets/game.6919e072ab.js"></script>
 <script src="assets/about.5aeb467933.js"></script>
 </body>
 </html>
