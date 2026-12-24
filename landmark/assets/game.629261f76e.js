@@ -4900,6 +4900,334 @@ const canvas = $('scene');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); }
 catch (e) { $('fail').hidden = false; return; }
+/* ---------- the living background ----------
+   Clouds, birds, a wind that comes and goes, and a sun that follows the hour.
+   The sky is a second, transparent canvas BEHIND the scene canvas with a tiny renderer of its own (at most five draw
+   calls, a few hundred triangles). So it can keep moving while the building, which costs hundreds of times more, rests;
+   it can never cover a slot, take a tap or show up in the outline picture; and it cannot be in front of the building.
+   What happens on the ground (trees leaning, cloud shadows) is a few lines added to the shaders that are there anyway:
+   no draw call, no palette slot, and only while the game is drawing pictures or has been touched lately.
+   ctx: { canvas, cam, camera, free, reduce, lastTouch(), rest, sky(), hold, blend, hues } — see ambient_notes.md */
+const AMBIENT = (() => {
+  const KEY = 'landmark.ambient.v1', TAU = Math.PI * 2;
+  const clamp = (x, a, b) => x < a ? a : x > b ? b : x, mix = (a, b, k) => a + (b - a) * k, ss = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  /* dpr of the sky canvas, clouds, birds, leaves, wind streaks, ms between two pictures, ground: trees and cloud shadows, 1 = on, 0 = off */
+  const TIER = [
+    { dpr: 2, clouds: 10, birds: 7, bits: 44, streaks: 3, ms: 30, ground: 2 },
+    { dpr: 1.5, clouds: 10, birds: 7, bits: 44, streaks: 3, ms: 30, ground: 2 },
+    { dpr: 1.25, clouds: 8, birds: 5, bits: 28, streaks: 2, ms: 30, ground: 0 },
+    { dpr: 1, clouds: 7, birds: 5, bits: 16, streaks: 1, ms: 30, ground: 0 },
+    { dpr: 1, clouds: 6, birds: 3, bits: 0, streaks: 0, ms: 40, ground: 0 },
+    { dpr: 1, clouds: 5, birds: 0, bits: 0, streaks: 0, ms: 48, ground: 0 }];
+  const MAXC = 10, MAXB = 7, MAXP = 44, MAXS = 3, SEG = 34;
+  let C = null, R = null, el = null, scene = null, eye = null, on = false, dead = false, tier = 0, T = TIER[0], mode = 'intro', land = null, want = true, lastPic = 0, pics = 0;
+  let seed = 20261;      // its own dice: the game's Math.random is left alone
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * rnd();
+  /* shared with the ground shaders. wind: lean x, lean z, wind clock, depth of the cloud shadows. leaf: which colour roles are leaves */
+  const wind = { value: new THREE.Vector4() }, leaf = { value: new THREE.Vector4(-9, -9, -9, 26) }, still = { value: new THREE.Vector4() };
+  const st = { w: 0, h: 0, px: 0, py: 0, th: null, drift: 0, ph: 0, gust: 0, gustT: 0, gustNext: 5, gustLen: 5, clock: 0, env: 0, soft: 0, since: 0, seen: -1, hud: 0, top: 0, l: 0, t: 0, r: 1, b: 1, snap: true, sunAz: 0, roles: null };
+  const sun = { x: 0, y: 0, a: 1, moon: 0 };
+  const store = v => { try { if (v === undefined) return localStorage.getItem(KEY); localStorage.setItem(KEY, v); } catch (e) { /* private mode */ } return null; };
+  let wish = store() !== 'off';
+
+  /* everything here writes finished screen colours, already multiplied by their alpha */
+  const mat = (uniforms, vertexShader, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  const hsz = { value: new THREE.Vector2(1, 1) }, V3 = (a, b, c) => new THREE.Vector3(a, b, c), bare = (geo, m, order) => { const q = new THREE.Mesh(geo, m); q.frustumCulled = false; q.renderOrder = order; q.raycast = () => {}; return q; };
+  const geoOf = (attrs, index) => { const g = new THREE.BufferGeometry(); for (const k in attrs) g.setAttribute(k, new THREE.Float32BufferAttribute(attrs[k][0], attrs[k][1])); if (index) g.setIndex(index); return g; };
+
+  /* ---------- sun and moon: one square ---------- */
+  let sunMesh, cloudMesh, birdMesh, bitMesh, windMesh;
+  function makeSun() {
+    const g = geoOf({ position: [[-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3] }, [0, 1, 2, 0, 2, 3]);
+    sunMesh = bare(g, mat({ hsz, at: { value: new THREE.Vector4(0, 0, 20, 1) }, moon: { value: 0 }, turn: { value: 0 }, disc: { value: V3(1, 0.9, 0.5) }, rim: { value: V3(1, 0.8, 0.3) }, glow: { value: V3(1, 0.95, 0.7) }, amt: { value: 1 } },
+      'uniform vec2 hsz; uniform vec4 at; varying vec2 p; void main() { p = position.xy * 9.0; gl_Position = vec4((at.xy + p * at.z) / hsz, 0.0, 1.0); }',
+      `uniform vec4 at; uniform float moon, turn, amt; uniform vec3 disc, rim, glow; varying vec2 p;
+      void main() {
+        float r = length(p), aa = 1.2 / at.z, a = atan(p.y, p.x), fade = clamp(1.0 - r / 9.0, 0.0, 1.0);
+        /* glow: two soft steps inside a wide haze */
+        float g = amt * (0.34 * fade * fade + 0.13 * (1.0 - smoothstep(1.62, 1.72, r)) + 0.09 * (1.0 - smoothstep(2.5, 2.64, r)));
+        /* broad beams, wide and narrow by turns, turning very slowly */
+        float b = cos(a * 9.0 + turn) + 0.45 * cos(a * 4.0 - turn * 0.6);
+        g += (1.0 - moon) * amt * 0.15 * smoothstep(0.35, 0.75, b) * smoothstep(1.7, 2.6, r) * fade;
+        g += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0 * step(0.004, g);      // hides the steps between two shades
+        vec3 c = mix(rim, disc, 1.0 - smoothstep(0.80 - aa, 0.80 + aa, r));
+        if (moon > 0.5) { float k = min(min(length(p - vec2(-0.32, 0.26)) - 0.2, length(p - vec2(0.3, -0.18)) - 0.27), min(length(p - vec2(-0.2, -0.46)) - 0.13, length(p - vec2(0.34, 0.46)) - 0.11)); c = mix(rim, disc, smoothstep(-aa, aa, k)); }
+        float d = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r); g = clamp(g, 0.0, 1.0);
+        gl_FragColor = vec4(mix(glow * g, c, d), mix(g, 1.0, d)) * at.w;
+      }`), 0);
+  }
+  /* ---------- clouds: the game's own two-tone cloud and three cousins, all on one picture ---------- */
+  const CLOUD = [
+    ['M9 46C1 44 1 33 10 32C9 21 22 16 30 21C34 6 58 3 64 18C74 11 90 17 89 29C101 26 114 31 111 40C110 45 105 47 99 47Z', 'M9 46C3 44 2 38 5 35C10 41 22 40 27 36C36 43 52 42 60 35C68 42 84 41 90 36C98 40 106 39 112 37C112 44 106 47 99 47Z'],
+    ['M10 46C2 45 2 35 11 34C12 25 24 22 31 27C37 17 52 16 58 24C63 9 87 8 92 23C103 21 115 29 112 39C111 45 106 47 100 47Z', 'M10 46C4 45 2 40 5 37C12 42 24 41 30 37C38 43 52 42 58 36C68 43 84 42 92 36C99 40 106 40 112.500 36C113 44 107 47 100 47Z'],
+    ['M12 46C4 45 4 37 13 36C15 29 27 27 34 32C42 24 57 24 63 32C71 26 85 28 88 35C98 32 110 35 109 41C108 45 104 47 98 47Z', 'M12 46C6 45 5 41 7 39C15 43 28 42 35 38.500C44 43.500 57 42.500 64 38.500C73 43 84 42 90 39C97 42 104 41.500 109 40C109 45 104 47 98 47Z'],
+    ['M24 46C16 45 16 35 25 34C24 23 38 18 45 24C50 9 74 9 78 24C89 21 99 28 96 38C95 45 91 47 85 47Z', 'M24 46C18 45 16 40 19 37C25 42 38 41 44 37C53 43 68 42 77 36C84 41 91 40 97 35.500C97 44 91 47 85 47Z']];
+  function makeClouds() {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const c = cv.getContext('2d');
+    CLOUD.forEach((p, i) => { c.setTransform(2, 0, 0, 2, (i % 2) * 256 + 8, (i >> 1) * 128 + 10); c.fillStyle = '#fff6ea'; c.fill(new Path2D(p[0])); c.fillStyle = '#dcebf0'; c.fill(new Path2D(p[1])); });
+    const tex = new THREE.CanvasTexture(cv); tex.premultiplyAlpha = true;
+    const P = [], U = [], I = []; for (let i = 0; i < MAXC; i++) { const k = i % 4, flip = i % 3 === 1, u0 = (k % 2) / 2, v0 = k > 1 ? 0 : 0.5; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x, y, i); U.push(u0 + (flip ? 1 - x : 1 + x) / 4, v0 + (1 + y) / 4); } const o = i * 4; I.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+    cloudMesh = bare(geoOf({ position: [P, 3], uv: [U, 2] }, I), mat({ hsz, map: { value: tex }, at: { value: Array.from({ length: MAXC }, () => new THREE.Vector4()) }, tint: { value: V3(1, 1, 1) }, haze: { value: V3(0.7, 0.88, 1) }, amt: { value: 1 } },
+      'uniform vec2 hsz; uniform vec4 at[10]; varying vec2 u; varying float far; void main() { u = uv; vec4 a = at[int(position.z + 0.5)]; far = a.w; gl_Position = vec4((a.xy + position.xy * vec2(a.z, a.z * 0.5)) / hsz, 0.0, 1.0); }',
+      'uniform sampler2D map; uniform vec3 tint, haze; uniform float amt; varying vec2 u; varying float far; void main() { vec4 t = texture2D(map, u); gl_FragColor = vec4(mix(t.rgb * tint, haze * t.a, far), t.a) * amt; }'), 1);
+    /* the far ones are small, slow and pale and come first; the near ones are large and quick */
+    for (let i = 0; i < MAXC; i++) { const z = (i * 0.45 + 0.3) % 1; clouds.push({ x: (i * 0.7549 + 0.62) % 1, z, y: 0, w: 0, v: 0, p: 0, far: 0 }); }
+    clouds.forEach((c, i) => { c.lane = (i * 0.5698 + 0.15) % 1; });
+  }
+  const clouds = [];
+  function layClouds() {      // sizes follow the free part of the sky, so a phone held upright gets smaller ones
+    const s = clamp(Math.min(st.w * 0.42, st.h * 0.42), 120, 210);
+    clouds.forEach(c => { c.w = s * mix(0.24, 0.62, c.z * c.z); c.v = mix(2.2, 8, c.z); c.p = mix(10, 60, c.z); c.far = 0.42 * (1 - c.z); });
+  }
+  /* ---------- birds: a body, a tail and two jointed wings each, 14 triangles ---------- */
+  const flock = { n: 0, t: 0, len: 1, next: 6, kind: 0, dir: 1, y0: 0, y1: 0, bow: 0, size: 10, th: 0, ph: 0, a: V3(0, 0, 0), b: V3(0, 0, 0), birds: Array.from({ length: MAXB }, () => ({ x: 0, y: 0, k: 1, f: 0, s: 1 })) };
+  function makeBirds() {
+    /* x forward, y up, z to the side; aW: 0 body, 1 inner wing, 2 outer wing; aK: shade; aI: which bird */
+    const P = [], W = [], K = [], N = [], tri = (i, w, k, ...v) => { for (const q of v) { P.push(...q); W.push(w); K.push(k); N.push(i); } };
+    for (let i = 0; i < MAXB; i++) {
+      const nose = [1.15, 0.1, 0], top = [0.35, 0.3, 0], back = [-0.75, 0.1, 0], low = [0.2, -0.26, 0];
+      tri(i, 0, 0.94, nose, top, low); tri(i, 0, 0.94, top, back, low); tri(i, 0, 2, [1.12, 0.17, 0], [1.5, 0.03, 0], [1.08, -0.02, 0]); tri(i, 0, 0.78, back, [-1.45, 0.2, 0.3], [-1.38, 0.0, -0.3]);
+      for (const s of [-1, 1]) { const k = s > 0 ? 1.0 : 0.8, a = [0.5, 0.12, 0], b = [-0.35, 0.12, 0], c = [0.42, 0.12, s * 1.05], d = [-0.4, 0.12, s * 0.95];
+        tri(i, s, k, a, b, d); tri(i, s, k, a, d, c); tri(i, s * 2, k * 0.62, c, d, [-0.5, 0.12, s * 2.15]); }
+    }
+    const u = { hsz, world: { value: 0 }, at: { value: Array.from({ length: MAXB }, () => new THREE.Vector4()) }, how: { value: Array.from({ length: MAXB }, () => new THREE.Vector4()) }, tint: { value: V3(1, 1, 1) } };
+    const m = mat(u, `uniform vec2 hsz; uniform float world; uniform vec4 at[7], how[7]; attribute float aW, aK, aI; varying float k; varying float a;
+      void main() {
+        int i = int(aI + 0.5); vec4 A = at[i], H = how[i]; vec3 p = position; float s = sign(aW), w = abs(aW);      // how: flap, facing, climb, alpha
+        k = aK; a = H.w;
+        if (w > 0.5) { float f = H.x, z = abs(p.z); if (w > 1.5 || z > 0.9) { float o = max(0.0, z - 1.0); p.z = s * (min(z, 1.0) * cos(f) + o * cos(f * 1.7 - 0.25)); p.y += min(z, 1.0) * sin(f) + o * sin(f * 1.7 - 0.25); } }
+        vec2 q = vec2(p.x * H.y + p.z * 0.42, p.y + p.z * 0.34);                          // seen from the side and a little from below
+        q = vec2(q.x * cos(H.z) - q.y * sin(H.z), q.x * sin(H.z) + q.y * cos(H.z)) * A.w;
+        if (world > 0.5) { vec4 v = viewMatrix * vec4(A.xyz, 1.0); v.xy += q; gl_Position = projectionMatrix * v; } else gl_Position = vec4((A.xy + q) / hsz, 0.0, 1.0);
+      }`, 'uniform vec3 tint; varying float k, a; void main() { vec3 c = k > 1.5 ? vec3(1.0, 0.62, 0.2) : mix(vec3(0.29, 0.37, 0.49), vec3(1.0, 0.98, 0.94), smoothstep(0.55, 0.92, k)); gl_FragColor = vec4(c * tint, 1.0) * a; }');
+    birdMesh = bare(geoOf({ position: [P, 3], aW: [W, 1], aK: [K, 1], aI: [N, 1] }), m, 4); birdMesh.visible = false;
+  }
+  /* ---------- small things: leaves and petals by day, twinkling stars and fireflies at night, one cloud of points ---------- */
+  function makeBits() {
+    const P = [], K = []; for (let i = 0; i < MAXP; i++) { P.push(rnd(), rnd(), rnd()); K.push(i % 4 === 3 ? 1 : 0); }      // 3 of 4 blow about; the fourth is a star
+    const m = mat({ hsz, vp: { value: new THREE.Matrix4() }, foot: { value: V3(0, 0, 0) }, clock: { value: 0 }, time: { value: 0 }, day: { value: 1 }, night: { value: 0 }, gust: { value: 0 }, near: { value: 100 }, dotPx: { value: 2 }, sky: { value: new THREE.Vector4() }, moon: { value: V3(0, 0, 0) } },
+      `uniform vec2 hsz; uniform mat4 vp; uniform vec3 foot, moon; uniform vec4 sky; uniform float clock, time, day, night, gust, near, dotPx; attribute float aK; varying vec4 c; varying vec2 r; varying float kind;
+      void main() {
+        vec3 s = position; float b = fract(s.x * 7.0 + s.z * 3.0); kind = aK; r = vec2(1.0, 0.0); c = vec4(0.0); vec4 q = vec4(0.0, 0.0, 0.0, 1.0); float size = 0.0;
+        if (aK > 0.5) {                                                                     // star
+          if (night > 0.01) { q = vec4(mix(sky.x, sky.z, s.x) / hsz.x, mix(sky.y, sky.w, s.y * s.y) / hsz.y, 0.0, 1.0); float tw = 0.5 + 0.5 * sin(time * (0.7 + b) + s.z * 40.0); size = dotPx * (5.0 + 5.0 * b) * (0.6 + 0.4 * tw); c = vec4(1.0, 0.95, 0.8, night * (0.25 + 0.75 * tw) * step(moon.z, distance(q.xy * hsz, moon.xy))); }
+        } else if (night > 0.5) {                                                         // firefly over the edge of the grass
+          float a = s.x * 6.2832 + 0.25 * sin(time * 0.23 + s.y * 20.0), d = 58.0 + 26.0 * s.z + 4.0 * sin(time * 0.31 + s.x * 30.0); kind = 2.0;
+          q = vp * vec4(foot + vec3(d * cos(a), 5.0 + 15.0 * s.y + 3.0 * sin(time * 0.5 + s.z * 30.0), d * sin(a)), 1.0); float bl = smoothstep(0.1, 0.9, sin(time * (0.8 + 0.6 * b) + s.y * 40.0)); size = dotPx * 13.0; c = vec4(1.0, 0.87, 0.42, bl * (night * 2.0 - 1.0));
+        } else {                                                                          // leaf or petal, blown past behind the building
+          float u = fract(s.x + clock * (0.055 + 0.03 * b)), fl = clock * (2.2 + 2.0 * b) + s.z * 30.0;
+          vec3 w = foot + vec3((u - 0.5) * 300.0, mix(88.0, 4.0, fract(s.y + 0.45 * u)) + 5.0 * sin(fl * 0.7), (s.z - 0.5) * 300.0 + 6.0 * cos(fl * 0.5)); q = vp * vec4(w, 1.0);
+          float seen = smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u) * smoothstep(0.0, 0.15, fract(s.y + 0.45 * u)) * smoothstep(near - 8.0, near + 14.0, q.w) * smoothstep(b * 0.7, b * 0.7 + 0.3, 0.25 + gust);
+          size = dotPx * (7.0 + 5.0 * s.y); r = vec2(cos(fl), sin(fl)); float sq = 0.55 + 0.45 * sin(fl * 1.7); r *= 1.0 / max(0.35, sq);
+          c = vec4(b < 0.4 ? vec3(1.0, 0.74, 0.82) : b < 0.75 ? vec3(0.55, 0.76, 0.27) : vec3(0.97, 0.72, 0.25), seen * (1.0 - 2.0 * night)); c.rgb *= mix(vec3(0.95, 0.72, 0.6), vec3(1.0), day);
+        }
+        if (c.a < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; } else { gl_Position = q; gl_PointSize = size; }
+      }`,
+      `varying vec4 c; varying vec2 r; varying float kind; void main() { vec2 p = gl_PointCoord * 2.0 - 1.0; float a;
+        if (kind > 1.5) { float d = length(p); a = 0.42 * pow(clamp(1.0 - d, 0.0, 1.0), 2.0) + 1.0 - smoothstep(0.2, 0.3, d); }
+        else if (kind > 0.5) { vec2 q = abs(p); a = 1.0 - smoothstep(0.62, 0.78, pow(q.x, 0.55) + pow(q.y, 0.55)); }                       // a four-pointed twinkle
+        else { p = vec2(p.x * r.x - p.y * r.y, p.x * r.y + p.y * r.x); float y = p.y * 2.1; a = 1.0 - smoothstep(0.8, 0.95, p.x * p.x + y * y * (1.0 + 0.5 * p.x)); }
+        a = clamp(a, 0.0, 1.0) * c.a; if (a < 0.01) discard; gl_FragColor = vec4(c.rgb, 1.0) * a; }`);
+    bitMesh = new THREE.Points(geoOf({ position: [P, 3], aK: [K, 1] }), m); bitMesh.frustumCulled = false; bitMesh.renderOrder = 3; bitMesh.raycast = () => {};
+  }
+  /* ---------- wind streaks: a long stroke that ends in a curl, drawn from its tail to its tip ---------- */
+  const strokes = Array.from({ length: MAXS }, () => ({ t: 9, wait: 0, x: 0, y: 0, k: 1, len: 1.6 }));
+  function makeStreaks() {
+    const P = [], N = [], I = [], line = s => { if (s < 0.6) { const u = s / 0.6; return [u * 0.74, 0.03 * Math.sin(u * 7)]; } const u = (s - 0.6) / 0.4, a = -Math.PI / 2 + u * TAU * 0.86, r = 0.105 * (1 - 0.45 * u); return [0.74 + Math.cos(a) * r, 0.03 * Math.sin(7) + 0.105 + Math.sin(a) * r]; };
+    for (let i = 0; i < MAXS; i++) for (let j = 0; j <= SEG; j++) { const s = j / SEG, a = line(Math.max(0, s - 0.01)), b = line(Math.min(1, s + 0.01)), c = line(s), l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; for (const e of [-1, 1]) { P.push(c[0], c[1], i); N.push(n[0] * e, n[1] * e, s); } if (j) { const o = (i * (SEG + 1) + j) * 2; I.push(o - 2, o - 1, o, o - 1, o + 1, o); } }
+    windMesh = bare(geoOf({ position: [P, 3], aN: [N, 3] }, I), mat({ hsz, at: { value: Array.from({ length: MAXS }, () => new THREE.Vector4(0, 0, 0, 2)) }, tint: { value: V3(1, 1, 1) }, amt: { value: 0.6 } },
+      'uniform vec2 hsz; uniform vec4 at[3]; attribute vec3 aN; varying float a; void main() { vec4 A = at[int(position.z + 0.5)]; float h = A.w * 1.55, s = aN.z, w = smoothstep(h - 0.55, h - 0.25, s) * (1.0 - smoothstep(h - 0.05, h, s)); a = smoothstep(0.0, 0.3, w); gl_Position = vec4((A.xy + position.xy * A.z + aN.xy * 1.5 * w) / hsz, 0.0, 1.0); }',
+      'uniform vec3 tint; uniform float amt; varying float a; void main() { gl_FragColor = vec4(tint, 1.0) * a * amt; }'), 2); windMesh.visible = false;
+  }
+
+  /* ---------- on the ground: added to the shaders the game already has ---------- */
+  const SWAY = (role, h) => `
+  { float lf = ${role}; if (lf > 0.5) { float hh = clamp(${h}, 0.0, 1.15), ph = dot(amW.xz, vec2(0.06, 0.045)), t = uAmb.z;
+    float k = pow(hh, 1.4) * (0.5 + 0.5 * sin(t * 1.7 + ph) + 0.13 * sin(t * 5.3 + ph * 3.0 + amW.y * 0.7));
+    mvPosition.xyz += (viewMatrix * vec4(uAmb.x * k, 0.0, uAmb.y * k, 0.0)).xyz; gl_Position = projectionMatrix * mvPosition; } }`;      // after everything else, so the shadow on the leaves stays where it was
+  const SHADE = (xz, k, size) => `
+  if (uAmb.w > 0.001) { vec2 q = (${xz} - vec2(0.86, 0.5) * uAmb.z * 4.6) * ${size}; float n = sin(q.x + 1.4 * sin(q.y * 0.86)) * sin(q.y * 1.12 + 1.2 * sin(q.x * 0.74)); diffuseColor.rgb *= 1.0 - uAmb.w * smoothstep(0.30, 0.52, n) * (${k}); }`;
+  /* the building stone (roles in color.x): trees on the island and the grass under them */
+  function stone(sh, alone) {
+    sh.uniforms.uAmb = alone ? still : wind; sh.uniforms.uLeaf = leaf;
+    sh.vertexShader = 'uniform vec4 uAmb, uLeaf;\nvarying vec3 vAmb;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  vec4 amW = vec4(transformed, 1.0); vec3 amN = normal;
+  #ifdef USE_INSTANCING
+  amW = instanceMatrix * amW;
+  #endif
+  amW = modelMatrix * amW; vAmb = vec3(amW.xz, (1.0 - smoothstep(6.0, 14.0, amW.y)) * smoothstep(0.35, 0.75, amN.y));` + SWAY('step(min(abs(color.x - uLeaf.x), min(abs(color.x - uLeaf.y), abs(color.x - uLeaf.z))), 0.1) * step(amW.y, uLeaf.w)', '(amW.y - 2.6) / 12.0'));
+    sh.fragmentShader = 'uniform vec4 uAmb;\nvarying vec3 vAmb;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + SHADE('vAmb.xy', 'vAmb.z', '0.05'));
+  }
+  /* the land: its props (instances, roles in aC.x; 0–5 are crowns, 21 is reed) and its ground */
+  function prop(sh) { sh.uniforms.uAmb = wind; sh.vertexShader = 'uniform vec4 uAmb;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vec3 amW = vW;' + SWAY('aC.x < 5.5 || aC.x > 20.5 ? 1.0 : 0.0', '(position.y - 1.0) / 12.0')); }
+  function ground(sh) { sh.uniforms.uAmb = wind; sh.fragmentShader = 'uniform vec4 uAmb;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', SHADE('vW.xz', '1.0', '0.0105') + '\n#include <emissivemap_fragment>'); }
+
+  /* ---------- the hour ---------- */
+  const steep = u => ss(ss(u));      // the sun lingers beside the building and is quick behind it
+  function heaven() {      // where the sun or the moon stands, in parts of the free sky; and how strong it is
+    const s = C.sky(), u = clamp(s.t / C.hold, 0, 1), k = clamp((s.t - C.hold) / C.blend, 0, 1), q = sun; q.moon = 0; q.a = 1;
+    if (s.i === 0) { q.x = mix(0.15, 0.84, steep(u)); q.y = mix(0.16 - 0.1 * Math.sin(Math.PI * u), 0.3, k); }
+    else if (s.i === 1) { if (k < 0.5) { q.x = 0.84; q.y = mix(0.3, 0.46, u) + 0.4 * k; q.a = 1 - ss(k * 2.2); } else { q.moon = 1; q.x = 0.15; q.y = 0.34 - 0.2 * (k - 0.5); q.a = ss(k * 2 - 1); } }
+    else if (k < 0.5) { q.moon = 1; q.x = mix(0.15, 0.84, steep(u)); q.y = 0.24 - 0.14 * Math.sin(Math.PI * u) + 0.2 * k; q.a = 1 - ss(k * 2.2); }
+    else { q.x = 0.15; q.y = mix(0.46, 0.16, k * 2 - 1); q.a = ss(k * 2 - 1); }
+    /* the light on the building swings a little with it: from the left in the morning to the right at sunset, back again by night */
+    st.az = s.i === 0 ? mix(-13, 11, u) + 4 * ss(k) : s.i === 1 ? mix(15 + 3 * u, -9, ss(k)) : mix(-9, 6, u) + mix(0, -19, ss(k)); st.el = s.i === 0 ? 3 * Math.sin(Math.PI * u) - 3 * ss(k) : -3 - (s.i === 1 ? 2 * u * (1 - k) : 0) + (s.i === 2 ? 3 * ss(k) : 0);
+  }
+  /* turn the game's key light. Only in steps of one degree, so the shadow map is redrawn once in a while and never crawls. True: redraw the shadows */
+  let base = null, tmp = null;
+  function sunlight(light, awake) {
+    if (!C) return false; if (!base) { base = light.position.clone().sub(light.target.position); tmp = V3(0, 0, 0); st.la = st.le = 0; }
+    const a = on && !C.reduce ? st.az : 0, e = on && !C.reduce ? st.el : 0; if (a !== 0 && !awake || Math.abs(a - st.la) < 1 && Math.abs(e - st.le) < 1 && (a !== 0 || st.la === 0)) return false; if (a === undefined) return false;
+    st.la = a; st.le = e; const r = base.length(), el0 = Math.asin(base.y / r) + e * Math.PI / 180, az = Math.atan2(base.z, base.x) - a * Math.PI / 180;
+    light.position.copy(tmp.set(Math.cos(el0) * Math.cos(az), Math.sin(el0), Math.cos(el0) * Math.sin(az)).multiplyScalar(r).add(light.target.position)); return true;
+  }
+  const v3 = (v, a, b, c, w) => v.set(a[0] * w[0] + b[0] * w[1] + c[0] * w[2], a[1] * w[0] + b[1] * w[1] + c[1] * w[2], a[2] * w[0] + b[2] * w[1] + c[2] * w[2]), n3 = (w, a, b, c) => w[0] * a + w[1] * b + w[2] * c;
+  const HUE = { tint: [[1, 1, 1], [1, 0.87, 0.74], [0.21, 0.27, 0.44]], haze: [[0.66, 0.87, 1], [1, 0.76, 0.5], [0.13, 0.21, 0.4]], disc: [[1, 0.9, 0.42], [1, 0.72, 0.3], [1, 0.95, 0.8]], rim: [[1, 0.79, 0.22], [1, 0.55, 0.2], [0.9, 0.83, 0.68]], glow: [[1, 0.98, 0.8], [1, 0.86, 0.5], [0.75, 0.82, 1]], bird: [[1, 1, 1], [0.86, 0.62, 0.55], [0.3, 0.34, 0.5]], streak: [[1, 1, 1], [1, 0.93, 0.8], [0.6, 0.7, 0.9]] };
+  function paint(w) {
+    const u = cloudMesh.material.uniforms, s = sunMesh.material.uniforms, b = birdMesh.material.uniforms, H = HUE;
+    v3(u.tint.value, ...H.tint, w); v3(u.haze.value, ...H.haze, w); u.amt.value = n3(w, 0.97, 0.95, 0.88);
+    if (sun.moon) { s.disc.value.set(...H.disc[2]); s.rim.value.set(...H.rim[2]); s.glow.value.set(...H.glow[2]); } else { const k = clamp(w[1] + w[2], 0, 1); for (const n of ['disc', 'rim', 'glow']) { const a = H[n][0], c = H[n][1]; s[n].value.set(mix(a[0], c[0], k), mix(a[1], c[1], k), mix(a[2], c[2], k)); } }
+    s.moon.value = sun.moon; s.amt.value = sun.moon ? 0.55 : 1; v3(b.tint.value, ...H.bird, w); v3(windMesh.material.uniforms.tint.value, ...H.streak, w); windMesh.material.uniforms.amt.value = n3(w, 0.62, 0.55, 0.22);
+    bitMesh.material.uniforms.day.value = w[0]; bitMesh.material.uniforms.night.value = w[2];
+  }
+
+  /* ---------- wind ---------- */
+  function blow(dt) {
+    st.gustNext -= dt; if (st.gustNext <= 0) { st.gustLen = rr(4, 6.5); st.gustT = 0; st.gustNext = st.gustLen + rr(9, 17); for (let i = 0; i < MAXS; i++) { const q = strokes[i]; q.wait = 0.3 + i * rr(0.7, 1.1); q.t = 9; q.x = rr(0.02, 0.5); q.y = (i + rr(0.1, 0.9)) / MAXS; q.k = rr(0.8, 1.15); q.len = rr(1.5, 2.1); } }
+    st.gustT += dt; const k = st.gustT / st.gustLen; st.gust = k < 1 ? ss(Math.min(1, k * 3.2)) * ss(Math.min(1, (1 - k) * 2)) : 0;
+    st.clock += dt * (1 + 0.7 * st.gust);
+  }
+  /* ---------- birds ---------- */
+  function launch() {
+    const f = flock, w = st.r - st.l, single = mode !== 'land' && rnd() < 0.34; f.kind = single ? 1 : 0; f.n = single ? 1 : Math.min(T.birds, 3 + Math.floor(rnd() * 5)); f.dir = rnd() < 0.5 ? 1 : -1; f.t = 0; f.ph0 = rnd() * TAU; f.th = st.px;
+    f.size = clamp(Math.min(st.w, st.h) / 390, 0.85, 1.35) * (single ? 6.2 : rr(4.2, 5.6)); f.len = single ? rr(20, 26) : clamp(w / 34, 9, 17); f.y0 = rr(0.08, 0.34); f.y1 = rr(0.02, 0.26); f.bow = rr(-0.1, 0.12);
+    f.birds.forEach((b, i) => { const r = Math.ceil(i / 2), s = i % 2 ? 1 : -1; b.x = -r * rr(3.3, 4.2); b.y = s * r * rr(1.3, 1.9) + rr(-0.5, 0.5); b.k = rr(0.88, 1.1); b.f = rnd() * TAU; b.s = rr(8.5, 10.5); });
+    if (mode === 'land') {      // over the hills, from one side of the view to the other
+      if (!st.look) st.hud = C.hud ? C.hud(mode) : 0; const free = clamp(0.44 - (st.hud + 26) / st.h, 0.06, 0.4);      // the band between the buttons and the upper middle of the picture
+      const e = land.camera.matrixWorld.elements, d = rr(420, 760), c = land.camera, fw = d * Math.tan(c.fov * Math.PI / 360) * c.aspect + 60, fx = -e[8], fz = -e[10], l = Math.hypot(fx, fz) || 1, X = c.position.x + fx / l * d, Z = c.position.z + fz / l * d, up = c.position.y + d * (e[9] < 0 ? 0 : -e[9]) + d * Math.tan(c.fov * Math.PI / 360) * 2 * rr(0.08, 0.06 + free);
+      f.a.set(X - e[0] * fw * f.dir, Math.max(60, up), Z - e[2] * fw * f.dir); f.b.set(X + e[0] * fw * f.dir, Math.max(60, up + d * rr(-0.03, 0.02)), Z + e[2] * fw * f.dir); f.size = d * 0.0066; f.len = clamp(fw / 26, 10, 18);
+    }
+  }
+  function fly(dt, w) {
+    const f = flock, U = birdMesh.material.uniforms; if (!f.n) { f.next -= dt; if (f.next > 0 || w[2] > 0.25 || !T.birds ) return; launch(); }
+    f.t += dt; const u = f.t / f.len; if (u >= 1 || f.n > T.birds && T.birds === 0) { f.n = 0; f.next = rr(5, 13); birdMesh.visible = false; return; }
+    const W = st.r - st.l, top = st.top = Math.max(st.t, st.hud ? st.hud + f.size * (f.kind ? 3 : 6) : 0), H = Math.max(60, st.b - top), wide = mode === 'land', dusk = 1 - ss((w[2] - 0.2) * 3); U.world.value = wide ? 1 : 0; birdMesh.visible = dusk > 0;
+    const path = (u, o) => { if (f.kind) { const a = f.ph0 + u * TAU * 1.5 * f.dir; o.x = st.l + W * (0.5 + 0.52 * Math.cos(a) * mix(1.25, 1, ss(Math.min(u, 1 - u) * 5))); o.y = top + H * (0.15 + 0.07 * Math.sin(a) + 0.03 * Math.sin(a * 2.3)); o.d = -Math.sin(a) * f.dir; } else { const m = 60; o.x = f.dir > 0 ? mix(-m, st.w + m + 40, u) : mix(st.w + m, -m - 40, u); o.y = top + H * (mix(f.y0, f.y1, u) + f.bow * Math.sin(Math.PI * u) * 1.4 + 0.012 * Math.sin(u * 17)); o.d = f.dir; } return o; };
+    if (!wide) { path(u, pA); path(u + 0.01, pB); }
+    for (let i = 0; i < MAXB; i++) {
+      const b = f.birds[i], A = U.at.value[i], h = U.how.value[i]; if (i >= f.n) { h.w = 0; A.w = 0; continue; }
+      const cyc = Math.sin(f.t * 0.9 + b.f * 0.7), glide = ss((cyc - 0.35) * 3), flap = mix(0.12 + 0.72 * Math.sin(f.t * b.s + b.f), 0.2, f.kind ? Math.max(glide, 0.55 + 0.45 * Math.sign(cyc)) : glide), bob = 0.35 * Math.sin(f.t * 1.3 + b.f), s = f.size * b.k;
+      if (wide) { const k = u + b.x * f.size / f.a.distanceTo(f.b); A.set(mix(f.a.x, f.b.x, k), mix(f.a.y, f.b.y, k) + (b.y + bob) * f.size + 14 * Math.sin(Math.PI * k), mix(f.a.z, f.b.z, k), s); h.set(flap, f.dir, 0, ss(Math.min(u, 1 - u) * 14)); }
+      else { const dx = pB.x - pA.x, dy = pB.y - pA.y, d = f.kind ? clamp(pA.d * 2.2, -1, 1) : f.dir, near = f.kind ? 1 + 0.16 * Math.sin(f.ph0 + u * TAU * 1.5 * f.dir) : 1, x = pA.x + b.x * f.size * f.dir + (st.px - f.th) * 34, y = pA.y + (b.y + bob) * f.size + st.py * 20; A.set(x - st.w / 2, st.h / 2 - y, 0, s * near * Math.min(1, dusk * 1.5)); h.set(flap, Math.abs(d) < 0.3 ? 0.3 * (d < 0 ? -1 : 1) : d, clamp(-dy / Math.max(6, Math.abs(dx)), -0.5, 0.5) * (d < 0 ? -1 : 1), 1); }
+    }
+  }
+  const pA = { x: 0, y: 0, d: 1 }, pB = { x: 0, y: 0, d: 1 };
+
+  /* ---------- one step ---------- */
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight; if (!w || !h) return false; const pr = Math.min(window.devicePixelRatio || 1, T.dpr); if (w === st.w && h === st.h && pr === st.pr) return true;
+    st.w = w; st.h = h; st.pr = pr; st.snap = true; st.look = 0; R.setPixelRatio(pr); R.setSize(w, h, false); hsz.value.set(w / 2, h / 2); bitMesh.material.uniforms.dotPx.value = pr; layClouds(); want = true; return true;
+  }
+  function step(dt, t) {
+    const s = C.sky(), w = s.w, calm = C.reduce, f = C.free, k = st.snap ? 1 : Math.min(1, dt * 3);
+    /* the free part of the sky, between the panels; it glides when a panel comes or goes */
+    st.l += (f.l - st.l) * k; st.t += (f.t - st.t) * k; st.r += (Math.max(f.r, f.l + 120) - st.r) * k; st.b += (Math.max(f.b, f.t + 120) - st.b) * k; st.snap = false;
+    st.look -= dt; if (!(st.look > 0)) { st.look = 1; st.hud = C.hud ? C.hud(mode) : 0; }      // lying down, the panels at the top are not part of the free rectangle
+    blow(calm ? dt * 0.12 : dt); const W = st.r - st.l, H = st.b - st.t;
+    heaven();
+    if (mode === 'land') { if (land) land.clouds.rotation.y = (land.clouds.rotation.y - dt * (calm ? 0.0004 : 0.0032) * (1 + 0.8 * st.gust)) % TAU; }
+    else {
+      const R0 = clamp(Math.min(st.w, st.h) * 0.068, 22, 34) * (sun.moon ? 0.86 : 1 + 0.3 * w[1]); const top = Math.max(st.t, st.hud && mode === 'play' ? st.hud + R0 * 0.7 : 0); sunMesh.material.uniforms.at.value.set(st.l + W * sun.x - st.w / 2 + 14 * Math.sin(st.px), st.h / 2 - (top + (st.b - top) * sun.y) - st.py * 14, R0, sun.a); sunMesh.material.uniforms.turn.value = st.clock * 0.05; sunMesh.visible = sun.a > 0.003;
+      st.drift += dt * (calm ? 0.12 : 1) * (1 + 0.8 * st.gust); const A = cloudMesh.material.uniforms.at.value, base = st.t * 0.45, span = Math.max(150, (st.t + H * 0.56) - base);
+      const n = Math.min(T.clouds, 4 + Math.round(st.w / 170)); for (let i = 0; i < MAXC; i++) { const c = clouds[i], a = A[i]; if (i >= n) { a.z = 0; continue; } const L = st.w + c.w * 2 + 30; let x = (c.x * L + st.drift * c.v + st.px * c.p) % L; if (x < 0) x += L; a.set(x - c.w - 15 - st.w / 2, st.h / 2 - (base + span * (c.lane * 0.72 + 0.28 * (1 - c.z))) - st.py * c.p * 0.6, c.w, c.far); }
+      cloudMesh.geometry.setDrawRange(0, n * 6);
+    }
+    paint(w);
+    const lively = !calm && T.birds; if (lively) fly(dt, w); else if (flock.n) { flock.n = 0; birdMesh.visible = false; }
+    const U = windMesh.material.uniforms.at.value; let any = false; for (let i = 0; i < MAXS; i++) { const q = strokes[i]; if (q.wait > 0) { q.wait -= dt; if (q.wait <= 0) q.t = 0; } if (q.t < 1 && !calm && i < T.streaks) { q.t += dt / q.len; any = true; U[i].set(st.l + W * q.x + q.t * 26 - st.w / 2, st.h / 2 - (st.t + H * (0.04 + 0.44 * q.y)), clamp(st.w * 0.36, 130, 210) * q.k, q.t); } else U[i].w = 2; } windMesh.visible = any && mode !== 'land';
+    const b = bitMesh.material.uniforms; bitMesh.visible = !calm && T.bits > 0 && mode !== 'land'; if (bitMesh.visible) { bitMesh.geometry.setDrawRange(0, T.bits); b.clock.value = st.clock; b.time.value = t / 1000 % 6000; b.gust.value = st.gust; b.near.value = C.cam.dist; { const m = sunMesh.material.uniforms.at.value; b.moon.value.set(m.x, m.y, m.z * 1.8); } b.sky.value.set(st.l - st.w / 2, st.h / 2 - st.t - H * 0.6, st.r - st.w / 2, st.h / 2 - st.t * 0.6); }
+    /* the ground: the trees come to rest before the game stops drawing, and start again softly */
+    /* it moves on only with a picture of the ground: between two of them it waits, so nothing jumps after a rest */
+    const n = C.pictures(); st.since = Math.min(0.12, st.since + dt); const gd = n === st.seen ? 0 : st.since; if (gd) { st.seen = n; st.since = 0; }
+    const left = C.rest - (t - C.lastTouch()), go = !calm && T.ground > 0 ? (mode === 'land' ? 1 : ss(left / 3000)) : 0; st.env = calm || !T.ground ? 0 : st.env + clamp(go - st.env, -gd * 0.6, gd * 0.6); st.soft += clamp(st.gust - st.soft, -gd * 0.8, gd * 0.8);
+    const lean = st.env * (0.32 + 0.95 * st.soft); wind.value.set(lean * 0.86, lean * 0.5, (wind.value.z + gd * (1 + 0.45 * st.soft)) % 5000, calm || !T.ground ? 0 : n3(w, 0.2, 0.13, 0.03));
+  }
+  /* the picture itself; the game's camera is only read */
+  function draw() {
+    if (!on || dead || !resize()) return; if (st.fresh) step(0, performance.now());
+    if (mode === 'land') { if (!land) return; R.render(land.scene, land.camera); flat(); }
+    else { if (bitMesh.visible) bitMesh.material.uniforms.vp.value.multiplyMatrices(C.camera.projectionMatrix, C.camera.matrixWorldInverse); R.render(scene, eye); }
+    want = st.fresh = false; pics++;
+  }
+  /* once per screen refresh, after the scene has been drawn: together with every picture of a turning view, otherwise about 30 a second */
+  let acc = 0;
+  function update(dt, t) {
+    if (!on || dead || document.hidden) return;
+    const cam = C.cam; let turned = false;
+    if (mode !== 'land') { if (st.th == null) { st.th = cam.theta; st.ph = cam.phi; } let d = (cam.theta - st.th) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; turned = Math.abs(d) + Math.abs(cam.phi - st.ph) > 2e-4; st.px += d; st.th = cam.theta; st.ph = cam.phi; st.py = 1.26 - cam.phi; }
+    acc += Math.min(0.1, dt); const quiet = t - C.lastTouch(), due = C.reduce ? 500 : quiet > 180000 ? 1e9 : quiet > 60000 ? T.ms * 1.7 : T.ms;      // after three minutes without a touch the sky rests too
+    if (!turned && !want && t - lastPic < due) return; lastPic = t; const d = Math.min(0.1, acc); acc = 0; step(d, t); draw();
+  }
+  /* the birds over the land fly in front of the hills, so they cannot be on the canvas behind the scene; and the land is far too
+     dear to be drawn for them. They get a sheet of paper of their own, there only while a flock is in the air: the same triangles, filled in 2D */
+  let paper = null, pen = null, inked = false; const spot = V3(0, 0, 0);
+  function flat() {
+    const show = mode === 'land' && on && land && birdMesh.visible && flock.n > 0; if (!show && !inked) return;
+    if (!paper) { paper = document.createElement('canvas'); paper.id = 'flock'; paper.setAttribute('aria-hidden', 'true'); paper.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:block'; pen = paper.getContext('2d'); C.canvas.parentNode.insertBefore(paper, C.canvas.nextSibling); }
+    const pr = Math.min(1.5, st.pr), w = Math.round(st.w * pr), h = Math.round(st.h * pr); if (paper.width !== w || paper.height !== h) { paper.width = w; paper.height = h; } else { pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, w, h); }
+    inked = show; paper.style.display = show ? '' : 'none'; if (!show) return;
+    const c = land.camera, U = birdMesh.material.uniforms, t = U.tint.value, G = birdMesh.geometry.attributes, P = G.position.array, W = G.aW.array, K = G.aK.array, per = P.length / 3 / MAXB, px = h / 2 / Math.tan(c.fov * Math.PI / 360);
+    const rgb = k => { const b = k > 1.5, m = ss((k - 0.55) / 0.37); return 'rgb(' + [[1, 0.29, 1], [0.62, 0.37, 0.98], [0.2, 0.49, 0.94]].map((q, j) => Math.round(255 * clamp((b ? q[0] : mix(q[1], q[2], m)) * [t.x, t.y, t.z][j], 0, 1))).join() + ')'; }, q = [0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < flock.n; i++) {
+      const A = U.at.value[i], H = U.how.value[i]; if (H.w <= 0) continue; spot.set(A.x, A.y, A.z).applyMatrix4(c.matrixWorldInverse); const z = -spot.z; if (z < 5) continue;
+      const s = A.w * px / z, X = w / 2 + spot.x * px / z, Y = h / 2 - spot.y * px / z, f = H.x; pen.globalAlpha = clamp(H.w, 0, 1);
+      for (let v = i * per; v < (i + 1) * per; v += 3) {
+        for (let j = 0; j < 3; j++) { const n = v + j; let x = P[n * 3], y = P[n * 3 + 1], a = P[n * 3 + 2]; const g = Math.sign(W[n]), d = Math.abs(a); if (g && (Math.abs(W[n]) > 1.5 || d > 0.9)) { const o = Math.max(0, d - 1), e = Math.min(d, 1); a = g * (e * Math.cos(f) + o * Math.cos(f * 1.7 - 0.25)); y += e * Math.sin(f) + o * Math.sin(f * 1.7 - 0.25); } q[j * 2] = X + (x * H.y + a * 0.42) * s; q[j * 2 + 1] = Y - (y + a * 0.34) * s; }
+        pen.fillStyle = rgb(K[v]); pen.beginPath(); pen.moveTo(q[0], q[1]); pen.lineTo(q[2], q[3]); pen.lineTo(q[4], q[5]); pen.fill();
+      }
+    }
+  }
+  /* does the ground want a picture of its own? Only the island does (never the land, never a 장인 site), only on the two best tiers, and the game grants ten a second at most */
+  const stirs = busySite => on && !dead && !C.reduce && !document.hidden && mode !== 'land' && !busySite && T.ground > 0 && performance.now() - C.lastTouch() < C.rest;
+  const cost = () => on && R && !dead ? R.info.render : null;      // for the 성능 표시
+
+  /* ---------- on, off, where ---------- */
+  function show(v) {
+    v = v && !dead; if (v && !R && !build()) v = false; on = v; document.documentElement.classList.toggle('amb', on); if (el) el.style.display = on ? '' : 'none';
+    if (land) seat(on); if (!on) { wind.value.set(0, 0, wind.value.z, 0); st.env = 0; if (birdMesh) { birdMesh.visible = false; if (R) flat(); } flock.n = 0; flock.next = 4; } st.snap = want = true; st.fresh = on; heaven2();
+  }
+  const heaven2 = () => { if (C) heaven(); };
+  function build() {
+    el = document.createElement('canvas'); el.id = 'ambient'; el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:block';
+    try { R = new THREE.WebGLRenderer({ canvas: el, alpha: true, antialias: true, depth: false, stencil: false, premultipliedAlpha: true }); } catch (e) { R = null; el = null; dead = true; return false; }      // the still clouds of the page stay
+    R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.NoToneMapping; R.setClearColor(0, 0); C.canvas.parentNode.insertBefore(el, C.canvas);
+    el.addEventListener('webglcontextlost', () => { document.documentElement.classList.remove('amb'); if (land) seat(false); }); el.addEventListener('webglcontextrestored', () => { if (on) show(true); });
+    makeSun(); makeClouds(); makeBirds(); makeBits(); makeStreaks(); scene = new THREE.Scene(); scene.autoUpdate = false; eye = new THREE.Camera(); scene.add(sunMesh, cloudMesh, windMesh, bitMesh, birdMesh); return true;
+  }
+  /* on the land the painted sky and its clouds move over to this canvas, so they too can drift while the land rests; the birds go to a sheet in front, see flat() */
+  function seat(v) {
+    const L = land; if (v && !L.moved) { L.moved = true; L.scene.add(L.sky, L.clouds); scene.remove(birdMesh); }
+    else if (!v && L.moved) { L.moved = false; L.clouds.rotation.y = 0; L.home.add(L.sky, L.clouds); flat(); scene.add(birdMesh); } if (C.redraw) C.redraw();
+  }
+  let parts = null;
+  function setMode(m) {
+    if (!C) return; if (m === mode) return; flock.n = 0; flock.next = 3; if (birdMesh) { birdMesh.visible = false; if (R) flat(); } st.env = 0; wind.value.x = wind.value.y = 0;
+    if (m !== 'land' && land) { seat(false); land = null; } mode = m; want = true; st.th = null; st.look = 0;
+  }
+  /* World hands over its sky once it is built */
+  function setLand(p) { if (!C || mode !== 'land' || !p) return; parts = parts && parts.home === p.home ? parts : Object.assign({ scene: new THREE.Scene(), moved: false }, p); land = parts; land.camera = p.camera; if (on) seat(true); st.fresh = want = true; }
+  return {
+    init(ctx) { C = ctx; tier = clamp(ctx.tier || 0, 0, 5); T = TIER[tier]; show(wish); }, update, draw,
+    setQuality(n) { n = clamp(n, 0, TIER.length - 1); if (n === tier) return; tier = n; T = TIER[n]; want = true; }, setMode, setLand,
+    dispose() { if (C) show(false); if (R) { for (const m of [sunMesh, cloudMesh, birdMesh, bitMesh, windMesh]) { m.geometry.dispose(); m.material.dispose(); } cloudMesh.material.uniforms.map.value.dispose(); R.dispose(); el.remove(); } if (paper) paper.remove(); paper = pen = null; inked = false; R = el = scene = land = parts = null; clouds.length = 0; C = null; },
+    /* the switch in the pause sheet */
+    get on() { return wish; }, set(v) { wish = !!v; store(wish ? 'on' : 'off'); show(wish); if (C && C.redraw) C.redraw(); },
+    /* which roles of the present palette are leaves */
+    roles(keys) { if (keys === st.roles) return; st.roles = keys; const i = n => { const k = keys.indexOf(n); return k < 0 ? -9 : k; }; leaf.value.set(i('leaf'), -9, -9, 26); },
+    still, stone, prop, ground, stirs, sunlight, cost,
+    debug: { st, flock, strokes, clouds, wind, sun, TIER, get R() { return R; }, get T() { return T; }, get pics() { return pics; }, get mode() { return mode; }, get alive() { return on; }, launch(kind) { flock.n = 0; launch(); if (kind != null && !!flock.kind !== !!kind) { let g = 0; while (!!flock.kind !== !!kind && g++ < 60) launch(); } }, gust() { st.gustNext = 0; }, birdAt(i) { const v = birdMesh.material.uniforms.at.value[i]; return { x: v.x + st.w / 2, y: st.h / 2 - v.y }; } }
+  };
+})();
 /* ---------- picture quality ----------
    Nothing here changes what the game is, only how finely it is drawn. A phone that cannot keep up steps down one tier at
    a time, and climbs back only after a long easy stretch. The time between two screen refreshes is only counted while
@@ -4941,7 +5269,7 @@ function settleQ(n) { Q.skip = Math.max(Q.skip, n || 15); Q.d.length = 0; Q.sum 
 document.addEventListener('visibilitychange', () => { settleQ(30); redraw(); });
 function setTier(n) {
   n = Math.max(0, Math.min(TIERS.length - 1, n)); if (n === Q.tier) return;
-  const old = tierNow(); Q.tier = n; const t = tierNow(); PR = capPR(); Q.steps.push(n); if (Q.steps.length > 40) Q.steps.shift();
+  const old = tierNow(); Q.tier = n; const t = tierNow(); PR = capPR(); Q.steps.push(n); AMBIENT.setQuality(n); if (Q.steps.length > 40) Q.steps.shift();
   const sun = LIGHTS[0].sun; if (t.shadow !== old.shadow) { if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } if (t.shadow) sun.shadow.mapSize.set(t.shadow, t.shadow); sun.castShadow = !!t.shadow; shadowDirty = true; }
   if (S.phase === 'land') { if (World.isOpen) World.setQuality(); }
   else { renderer.setPixelRatio(PR); fit(); if (MG && t.coarse !== old.coarse) MG.restand(); }
@@ -4982,8 +5310,9 @@ function benchQ() {
 /* the small tag that shows the numbers, for looking at on a real phone */
 function perfTag(now) {
   if (!Q.perf || now - Q.tagAt < 300) return; Q.tagAt = now;
+  const sky = AMBIENT.cost();
   const rest = now - lastDraw > 700, k = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : Math.round(n / 1000) + 'k', n = Q.d.length;
-  $('perfTxt').textContent = (rest ? '쉬는 중' : n > 3 ? Math.round(1000 / (Q.sum / n)) + ' fps' : '– fps') + ' · Q' + Q.tier + ' · △' + k(Q.tris) + ' · ' + Q.calls;
+  $('perfTxt').textContent = (rest ? '쉬는 중' : n > 3 ? Math.round(1000 / (Q.sum / n)) + ' fps' : '– fps') + ' · Q' + Q.tier + ' · △' + k(Q.tris + (sky ? sky.triangles : 0)) + ' · ' + (Q.calls + (sky ? sky.calls : 0));
 }
 const showPerf = () => { $('perf').hidden = !Q.perf; if (Q.perf) { Q.tagAt = 0; perfTag(performance.now()); dress($('perf')); } };
 renderer.setPixelRatio(PR);
@@ -5063,6 +5392,7 @@ solidMat.onBeforeCompile = sh => {
   sh.uniforms.uGlow = glowU; roleColour(sh, palU); sh.uniforms.uCutAt = CUT.at; sh.uniforms.uCutK = CUT.k;
   sh.vertexShader = 'attribute float glow;\nvarying float vGlow;\nvarying vec3 vOP, vON;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGlow = glow; vOP = position; vON = normal;');
   sh.fragmentShader = 'uniform float uGlow;\nvarying float vGlow;\nvarying vec3 vOP, vON;\n' + CUT_HEAD + sh.fragmentShader.replace('void main() {', 'void main() {\n  { float ca = cutAway(); if (ca > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < ca) discard; }').replace('#include <color_fragment>', '#include <color_fragment>\n' + COURSES).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * max(vGlow, 0.0) * uGlow;');
+  AMBIENT.stone(sh);
 };
 const haloTex = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -5080,7 +5410,7 @@ const variant = (baked, alone) => {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   m.extensions = { derivatives: true };
   m.onBeforeCompile = baked ? sh => { solidMat.onBeforeCompile(sh); sh.vertexShader = 'attribute vec3 op, on;\n' + sh.vertexShader.replace('vOP = position; vON = normal;', 'vOP = op; vON = on;'); } : sh => solidMat.onBeforeCompile(sh);
-  if (alone) { const f = m.onBeforeCompile; m.onBeforeCompile = sh => { f(sh); sh.uniforms.uPal = studio.pal; sh.uniforms.uGlow = studio.glow; sh.uniforms.uCutK = NO_CUT; }; }      // same program, daylight colours at any hour
+  if (alone) { const f = m.onBeforeCompile; m.onBeforeCompile = sh => { f(sh); sh.uniforms.uPal = studio.pal; sh.uniforms.uGlow = studio.glow; sh.uniforms.uAmb = AMBIENT.still; sh.uniforms.uCutK = NO_CUT; }; }      // same program, daylight colours at any hour
   m.customProgramCacheKey = () => baked ? 'stone-baked' : 'stone';
   return m;
 };
@@ -6056,6 +6386,7 @@ function renderPause() {
   for (const b of $('qual').children) { const on = b.dataset.v === Q.mode; b.setAttribute('aria-checked', on); b.dataset.c = on ? 'teal' : 'cream'; b.tabIndex = on ? 0 : -1; }
   $('qualNote').textContent = Q_NOTE[Q.mode]; const s = $('perfSw'); s.setAttribute('aria-checked', Q.perf); s.dataset.c = Q.perf ? 'olive' : 'cream'; s.textContent = Q.perf ? '켜짐' : '꺼짐';
   const t = $('tellSw'); t.setAttribute('aria-checked', story.tell); t.dataset.c = story.tell ? 'olive' : 'cream'; t.textContent = story.tell ? '켜짐' : '꺼짐';
+  const am = $('ambSw'); am.setAttribute('aria-checked', AMBIENT.on); am.dataset.c = AMBIENT.on ? 'olive' : 'cream'; am.textContent = AMBIENT.on ? '켜짐' : '꺼짐';
   dressIn($('pause'));
 }
 function openPause() { wake(); hideStoryCard(); saveGame(); $('pauseExit').lastChild.textContent = MG || S.placed.length ? '저장하고 나가기' : '나가기'; $('pause').hidden = false; renderPause(); $('pauseGo').focus({ preventScroll: true }); }
@@ -6066,6 +6397,7 @@ $('pauseExit').addEventListener('click', () => { if (S.phase !== 'play') return;
 $('pause').addEventListener('click', e => { if (e.target === $('pause')) closePause(); });
 $('qual').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { setQuality(b.dataset.v); renderPause(); } });
 $('qual').addEventListener('keydown', e => { const l = [...$('qual').children], i = l.findIndex(b => b.dataset.v === Q.mode), d = /Right|Down/.test(e.key) ? 1 : /Left|Up/.test(e.key) ? 2 : 0; if (d) { e.preventDefault(); const b = l[(i + d) % 3]; b.click(); b.focus(); } });
+$('ambSw').addEventListener('click', () => { AMBIENT.set(!AMBIENT.on); renderPause(); });
 $('perfSw').addEventListener('click', () => { Q.perf = !Q.perf; saveQ(); showPerf(); renderPause(); });
 document.addEventListener('keydown', e => { if ($('pause').hidden) return; if (e.key === 'Escape') closePause(); else if (e.key === 'Tab') { const l = [...$('pause').querySelectorAll('button')].filter(b => !b.hidden && b.tabIndex >= 0), i = l.indexOf(document.activeElement), n = i + (e.shiftKey ? -1 : 1); if (i < 0 || n < 0 || n >= l.length) { e.preventDefault(); l[n < 0 ? l.length - 1 : 0].focus(); } } });
 /* starting over throws work away, so it asks first. fresh: another level is about to take this landmark's one 쉬움~어려움 slot */
@@ -6399,7 +6731,7 @@ function applySky(now, force) {
   const w = cyc.w = skyWeights(), old = cyc.done;
   if (!force && old && Math.abs(w[0] - old[0]) + Math.abs(w[1] - old[1]) + Math.abs(w[2] - old[2]) < 5e-4 && (w.some(v => v === 1) === old.some(v => v === 1))) return;
   cyc.done = w; cyc.fresh = true;
-  const P = look().PALETTES, roles = look().ROLE_KEYS;
+  const P = look().PALETTES, roles = look().ROLE_KEYS; AMBIENT.roles(roles);
   if (cyc.lm !== look()) {
     cyc.lm = look(); cyc.pal = {};
     cyc.pal.roles = P.map(p => roles.map(k => lin(p[k])));
@@ -6537,7 +6869,7 @@ function currentStage() {
   for (let i = 0; i < STAGES.length; i++) if (BY_STAGE[i].some(p => !placedSet.has(p.id))) return i;
   return STAGES.length;
 }
-function setPhase(p) { redraw(); resetFocus();
+function setPhase(p) { AMBIENT.setMode(p); redraw(); resetFocus();
   S.phase = p;
   $('intro').hidden = p !== 'intro';
   $('result').hidden = p !== 'done';
@@ -6873,13 +7205,14 @@ $('soundBtn').addEventListener('click', () => { S.muted = !S.muted; if (!S.muted
 
 const dummy = new THREE.Object3D();
 let last = performance.now(), hudClock = 0; loop.eye = new Array(32).fill(0);
+const hour = { w: cyc.w, i: 0, t: 0 };
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));      // after a long load the frame's own time can lie before last
   sampleQ(now); benchQ(); perfTag(now);
   tickSky(Math.min(1, (now - last) / 1000), now);
   last = now;
-  if (S.phase === 'land') return;
+  if (S.phase === 'land') { AMBIENT.update(dt, now); return; }
 
   if (S.phase === 'play' && !document.hidden && $('pause').hidden && $('story').hidden) {
     S.elapsed += dt;
@@ -6909,6 +7242,7 @@ function loop(now) {
     TARGET.z + FOC.off.z + cam.dist * sp * Math.sin(cam.theta));
   camera.lookAt(fw3.copy(TARGET).add(FOC.off)); camera.updateMatrixWorld(); aimCut(); sortSlots(now);
 
+  if (AMBIENT.sunlight(LIGHTS[0].sun, awake(now))) shadowDirty = true;
   /* while something moves, weaker phones redraw the shadows less often, or only once it has come to rest */
   const stir = anims.length > 0 || !!(MG && MG.fx.length), nth = tierNow().every, shadowNow = stir ? nth > 0 && picture % nth === 0 : shadowDirty;
   shadowDirty = stir && !shadowNow;
@@ -6962,7 +7296,7 @@ function loop(now) {
   /* is there anything new to see? */
   camera.updateMatrixWorld(); const eye = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements], turned = eye.some((v, i) => Math.abs(v - loop.eye[i]) > 1e-3 * (i > 11 && i < 15 ? 10 : 1) * (i > 11 ? 1 : 0.1));
   const flash = MG && ghosts.some(g => g.userData.bad > 0 && now - g.userData.bad < 120), breath = !MG && !reduceMotion && ghosts.length > 0 && S.phase === 'play' && awake(now);
-  const must = wantDraw || turned || stir || shadowNow || shadowDirty || confLife > 0 || hint.g || hint.job || flash || outline.dirty || ins.dirty || pts.size > 0, slow = now - lastDraw > 48 && (cyc.fresh || breath);
+  const must = wantDraw || turned || stir || shadowNow || shadowDirty || confLife > 0 || hint.g || hint.job || flash || outline.dirty || ins.dirty || pts.size > 0, slow = now - lastDraw > 48 && (cyc.fresh || breath) || now - lastDraw > 100 && AMBIENT.stirs(!!MG && S.phase === 'play');
   if (document.hidden) return;
   renderer.info.autoReset = false; renderer.info.reset();
   const solo = [MG && S.phase === 'play' && MG.tickPics(), tickInspector(now, dt)].some(Boolean);
@@ -6973,6 +7307,7 @@ function loop(now) {
     lastDraw = now; Q.drew = true; Q.calls = renderer.info.render.calls; Q.tris = renderer.info.render.triangles;
   }
   renderer.info.autoReset = true;
+  AMBIENT.update(dt, now);
 }
 
 /* =========================================================
@@ -7130,6 +7465,7 @@ function roleMaterial(stone, uPal, uGlow, uTint, uFade) {
   #endif`));
     sh.fragmentShader = 'uniform float uGlow, uLamp;\nuniform vec4 uTint;\nuniform vec3 cLamp;\nuniform sampler2D tLight;\nvarying vec3 vRC;\nvarying float vGlow;\n' + (stone ? 'varying vec2 vST;\nuniform vec2 uFade;\n' : 'varying vec3 vW;\n') + sh.fragmentShader.replace('#include <color_fragment>', (stone ? 'if (uFade.x < 0.999) { float dn = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); if (uFade.y > 0.5 ? dn >= uFade.x : dn < 1.0 - uFade.x) discard; }\n' : '') + 'diffuseColor.rgb = vRC;\n' + (stone ? COURSES : '') + '\n  diffuseColor.rgb = mix(diffuseColor.rgb, uTint.rgb, uTint.a);')
       .replace('#include <emissivemap_fragment>', (stone ? '#include <emissivemap_fragment>' : LAMP_ADD.replace('uLamp *', 'uLamp * 0.8 * clamp(1.4 - (vW.y - 4.0) * 0.02, 0.0, 1.0) *')) + '\n  totalEmissiveRadiance += diffuseColor.rgb * max(vGlow, 0.0) * uGlow;');
+    if (!stone) AMBIENT.prop(sh);
   };
   m.customProgramCacheKey = () => stone ? 'world-stone' : 'world-prop';
   return m;
@@ -7140,6 +7476,7 @@ function landMaterial(body, key) {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', WORLD_POS);
     sh.fragmentShader = GLSL_COMMON + '\nuniform vec4 uHoleA[4], uHoleB[4];\n' + sh.fragmentShader.replace('#include <color_fragment>', body).replace('#include <emissivemap_fragment>', LAMP_ADD);
+    AMBIENT.ground(sh);
   };
   m.customProgramCacheKey = () => 'world-' + key;
   return m;
@@ -7988,7 +8325,7 @@ function dispose() {
   if (isOpen) { close(); if (!built) return; } if (!built) return; scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); if (o.isInstancedMesh) o.dispose(); }); for (const k of ['tData', 'tPath', 'tLight']) U[k].value.dispose(); clouds.material.map.dispose(); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } for (const k in propMesh) delete propMesh[k]; for (const k of LMK.values()) k.group = null; LMK.clear(); pads = []; built = null; scene = null; chunkKey = ''; if (R3 && R3.own) R3.dispose(); R3 = null;
 }
 const api = {
-  VERSION, SAVE_KEY, open, close, dispose, makeCycle, get isOpen() { return isOpen; },
+  VERSION, SAVE_KEY, open, close, dispose, makeCycle, get skyParts() { return { home: scene, sky, clouds, camera }; }, get isOpen() { return isOpen; },
   serialize, get ready() { return isOpen && !loading; }, frameAll: () => { frameAll(); invalidate(); }, restore: s => { const p = parse(s); if (isOpen) { setLayout(p); undo.length = redo.length = 0; ui.refresh(); } else try { localStorage.setItem(SAVE_KEY, typeof s === 'string' ? s : JSON.stringify(s)); } catch (e) { /* nothing to keep it in */ } }, hash: hashState,
   setCompleted(ids) { O.completed = ids.slice(); if (ui) ui.refresh(); }, setMode, placeLandmark, flyToLandmark, invalidate, setQuality() { if (!isOpen) return; applyQuality(); resize(); if (!loading) draw(); },
   view: c => { tween = null; vel.x = vel.z = 0; Object.assign(cam, c); invalidate(); }, get camera() { return Object.assign({}, cam); }, get stats() { return Object.assign({}, stats); },
@@ -8035,7 +8372,7 @@ function openLand(ready, focus) {
     dropMaster(); dropShadow();
     World.open({
       landmarks: LANDMARKS, thumbs: LM_THUMB, kit: { TONE, SHAPE, GLYPH, dress, dressIn, ico }, renderer, order: S.ord, completed: [...done], state: landSave, ready, focus, coach: !store(COACH_KEY),
-      quality: tierNow, onDraw: (calls, tris) => { Q.drew = true; Q.calls = calls; Q.tris = tris; lastDraw = performance.now(); },
+      quality: tierNow, onDraw: (calls, tris) => { Q.drew = true; Q.calls = calls; Q.tris = tris; lastDraw = performance.now(); AMBIENT.draw(); },
       getCycle: () => ({ weights: cyc.w, phase: cyc.i, blend: skyBlend() }),
       onProgress: (i, n, name) => loadStep(0.2 + 0.8 * i / n, name + ' 옮겨 오는 중 (' + Math.min(n, Math.floor(i) + 1) + '/' + n + ')'),
       onReady: endSheet,
@@ -8044,6 +8381,7 @@ function openLand(ready, focus) {
       hasStory: id => !!STORIES[id], onStory: id => openStory(id),
       onClose: () => leaveLand(recentSave() || LANDMARKS.find(l => !done.has(l.id)) || LM)
     });
+    AMBIENT.setLand(World.skyParts);
   });
 }
 function leaveLand(l) {
@@ -8230,6 +8568,8 @@ function start(data) {
   cam.dist = cam.base;
   requestAnimationFrame(loop);
 }
+AMBIENT.init({ canvas, cam, camera, free: FREE, reduce: reduceMotion, tier: Q.tier, rest: REST, hold: HOLD, blend: BLEND, lastTouch: () => lastTouch, redraw: () => { redraw(); if (World.isOpen) World.invalidate(); }, pictures: () => S.phase === "land" ? World.stats.frames : picture, hud: m => hudEnd(m), sky: () => { hour.w = cyc.w; hour.i = cyc.i; hour.t = cyc.t; return hour; } });
+function hudEnd(m) { let y = 0; for (const e of document.querySelectorAll(m === 'play' ? '#hud>*,#ptsTag' : m === 'land' ? '#world button,#world [data-k]' : '#picker')) { const r = e.getBoundingClientRect(); if (r.width && r.top < window.innerHeight * 0.2 && r.bottom < window.innerHeight * 0.4) y = Math.max(y, r.bottom); } return y; }
 showPerf();
 const hot = window.landmarkHost && window.landmarkHost.hot; if (window.landmarkHost) window.landmarkHost.kit = { dressIn };
 const hotSnap = () => (saveGame(), {

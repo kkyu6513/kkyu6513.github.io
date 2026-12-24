@@ -330,7 +330,7 @@ h2{font-size:38px;letter-spacing:.06em}
 #loadFill i{position:absolute;inset:0 -40px 0 0;background:repeating-linear-gradient(118deg,#2fb5c0 0 8px,#197681 8px 16px);animation:candy .7s linear infinite}      /* a transform, so it keeps moving while the page is busy */
 @keyframes candy{to{transform:translateX(18.120px)}}
 #loadFill i{left:-20px}
-.on-land .clouds,.on-land #stars-bg{visibility:hidden}
+.amb .clouds,.on-land .clouds,.on-land #stars-bg{visibility:hidden}
 
 /* ---------- result: open book ---------- */
 #result{width:min(420px,calc(50vw - 8px));padding-right:16px}
@@ -547,7 +547,10 @@ h2{font-size:38px;letter-spacing:.06em}
 #storyClose{position:absolute;right:max(calc(50% - 368px),calc(8px + var(--safe-r)));top:max(calc(50% - 318px),calc(5px + var(--safe-t)));width:48px;height:46px}
 #storyClose .i{width:26px;height:26px}
 #tellL,#perfL{flex:1}
-#tellSw{flex:0 0 92px;height:44px;font-size:16px}
+#ambL{flex:1}
+#ambSw[aria-checked=true]{color:var(--paper-t)}
+@media (orientation:landscape) and (max-height:400px){#pause .loadpaper{gap:6px;padding:9px 20px 11px}#pause .optrow .pick{height:38px}}
+#ambSw,#tellSw{flex:0 0 92px;height:44px;font-size:16px}
 #tellSw[aria-checked=true]{color:var(--paper-t)}
 @media (orientation:landscape){
   #hintBtn{width:54px}
@@ -753,6 +756,9 @@ h2{font-size:38px;letter-spacing:.06em}
 #about .loadpaper{min-height:0;padding:15px 20px 17px}
 #aboutMain,#aboutAsk{display:flex;flex-direction:column;align-items:center;gap:10px;min-height:0;width:100%}
 .abtext{min-height:0;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:7px;text-align:left;touch-action:pan-y;outline:none}
+.abamb{display:flex;align-items:center;justify-content:center;gap:14px;font-size:16px;color:var(--ink)}
+.abamb .pick{position:relative;flex:0 0 92px;height:40px;display:grid;place-items:center;font-size:16px}
+#abAmb[aria-checked=true]{color:var(--paper-t)}
 #about p{margin:0;font-size:14px;line-height:1.5;color:var(--ink-2);word-break:keep-all}
 #about p b{color:var(--ink)}
 #about .lic{font-size:13px}
@@ -762,3 +768,4 @@ h2{font-size:38px;letter-spacing:.06em}
 #intro .abopen{left:30px;bottom:-9px;transform:rotate(-1.5deg)}
 #pause .abopen{right:14px;top:14px;transform:rotate(1.5deg)}
 @media (orientation:portrait){#intro .abopen{bottom:-7px}}
+@media (max-width:350px){#about .loadpaper{padding:12px 11px 14px}#about .askrow{gap:8px}#about .askrow .pill{font-size:16px;padding-left:13px;padding-right:13px}}
