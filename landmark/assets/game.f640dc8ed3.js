@@ -5055,11 +5055,14 @@ const studio = { glow: { value: 0.2 }, pal: { value: new Float32Array(84) }, exp
 const roleColour = (sh, pal) => { sh.uniforms.uPal = pal; sh.vertexShader = 'uniform vec3 uPal[28];\n' + sh.vertexShader.replace('#include <color_vertex>', 'vColor = uPal[int(color.x + 0.5)] * color.y;'); };
 const ghostColour = sh => roleColour(sh, palU);
 const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+/* the window through the stones: at = middle on the picture, radius (heights), depth; k = strength, -, picture size */
+const CUT = { at: { value: new THREE.Vector4(0.5, 0.5, 0.2, 0) }, k: { value: new THREE.Vector4(0, 0, 1, 1) }, s: 0, last: null }, NO_CUT = { value: new THREE.Vector4(0, 0, 1, 1) };
+const CUT_HEAD = 'uniform vec4 uCutAt, uCutK;\nfloat cutAway() { if (uCutK.x < 0.001 || gl_FragCoord.z > uCutAt.w) return 0.0; vec2 q = gl_FragCoord.xy / uCutK.zw - uCutAt.xy; q.x *= uCutK.z / uCutK.w; return uCutK.x * (1.0 - smoothstep(0.78, 1.0, length(q) / uCutAt.z)); }\n';
 solidMat.extensions = { derivatives: true };                       // fwidth() on WebGL 1
 solidMat.onBeforeCompile = sh => {
-  sh.uniforms.uGlow = glowU; roleColour(sh, palU);
+  sh.uniforms.uGlow = glowU; roleColour(sh, palU); sh.uniforms.uCutAt = CUT.at; sh.uniforms.uCutK = CUT.k;
   sh.vertexShader = 'attribute float glow;\nvarying float vGlow;\nvarying vec3 vOP, vON;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGlow = glow; vOP = position; vON = normal;');
-  sh.fragmentShader = 'uniform float uGlow;\nvarying float vGlow;\nvarying vec3 vOP, vON;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + COURSES).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * max(vGlow, 0.0) * uGlow;');
+  sh.fragmentShader = 'uniform float uGlow;\nvarying float vGlow;\nvarying vec3 vOP, vON;\n' + CUT_HEAD + sh.fragmentShader.replace('void main() {', 'void main() {\n  { float ca = cutAway(); if (ca > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < ca) discard; }').replace('#include <color_fragment>', '#include <color_fragment>\n' + COURSES).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * max(vGlow, 0.0) * uGlow;');
 };
 const haloTex = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -5077,7 +5080,7 @@ const variant = (baked, alone) => {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   m.extensions = { derivatives: true };
   m.onBeforeCompile = baked ? sh => { solidMat.onBeforeCompile(sh); sh.vertexShader = 'attribute vec3 op, on;\n' + sh.vertexShader.replace('vOP = position; vON = normal;', 'vOP = op; vON = on;'); } : sh => solidMat.onBeforeCompile(sh);
-  if (alone) { const f = m.onBeforeCompile; m.onBeforeCompile = sh => { f(sh); sh.uniforms.uPal = studio.pal; sh.uniforms.uGlow = studio.glow; }; }      // same program, daylight colours at any hour
+  if (alone) { const f = m.onBeforeCompile; m.onBeforeCompile = sh => { f(sh); sh.uniforms.uPal = studio.pal; sh.uniforms.uGlow = studio.glow; sh.uniforms.uCutK = NO_CUT; }; }      // same program, daylight colours at any hour
   m.customProgramCacheKey = () => baked ? 'stone-baked' : 'stone';
   return m;
 };
@@ -5415,6 +5418,7 @@ const GLYPH = {
   down: st('M7 10.500L14 17.800L21 10.500', 4.200),
   book: fl('M13.1 8.300C10.700 6.200 7.300 5.500 3.500 5.800V20.700C7.300 20.400 10.700 21.100 13.100 23.200Z') + fl('M15 8.300C17.400 6.200 20.800 5.500 24.600 5.800V20.700C20.800 20.400 17.400 21.100 15 23.200Z') + '<path d="M6.300 10.200C8 10.200 9.600 10.600 11 11.400M6.300 14.700C8 14.700 9.600 15.100 11 15.900M21.800 10.200C20.100 10.200 18.500 10.600 17.100 11.400M21.800 14.700C20.100 14.700 18.500 15.100 17.100 15.900" fill="none" stroke="var(--sh)" stroke-width="1.700" stroke-linecap="round"/>',
   lock: fl('M6.500 12.500H21.500V23.500H6.500Z') + st('M9.700 12V9A4.300 4.300 0 0 1 18.300 9V12', 3),
+  spot: st('M14 3.300V8M14 20V24.700M3.300 14H8M20 14H24.700', 3.6) + '<circle cx="14" cy="14" r="6.700" fill="none" stroke="currentColor" stroke-width="3.400"/><circle cx="14" cy="14" r="2" fill="currentColor"/>',
   grow: st('M16.500 5.500H23V12M23 5.500L16.300 12.200M11.500 23H5V16.500M5 23L11.700 16.300', 3.6),
   sky: '<circle cx="10.700" cy="11.200" r="5" fill="currentColor"/>' + st('M10.600 2.300V2.900M2.200 11.300H2.700M4.500 5L4.900 5.400M16.800 4.900L16.500 5.200M4.900 17.200L4.600 17.600', 2.6) + fl('M20.200 11.600C16.700 14 17.200 19.700 23.600 20.200C20.800 24.600 12.900 24 12.700 18.200C12.700 14.500 15.800 11.700 20.200 11.600Z')
 };
@@ -5505,7 +5509,7 @@ function thumbOf(key) {
   if (thumbs[key] == null && MG) { if (!MG.queue.includes(key)) MG.queue.push(key); return NO_PIC; }
   if (thumbs[key] == null) {
     const p = PIECES.find(q => q.key === key);
-    drawSolo(p, thumbCv, { yaw: p.td, pitch: 0.42, tight: true, rim: 2.2 });
+    { const s = bestSide(p); drawSolo(p, thumbCv, { yaw: s.yaw, pitch: s.pitch, tight: true, rim: 2.2 }); }
     try { thumbs[key] = thumbCv.toDataURL('image/png'); } catch (e) { thumbs[key] = ''; }
   }
   return thumbs[key];
@@ -5521,7 +5525,7 @@ function sizeView(cv) {
 function renderInspector() {
   const n = sel ? ghosts.filter(g => g.userData.piece.key === sel).length : 0, p = n ? repOf(sel) : null;
   if (p !== ins.p && MG && p && ins.p && p.key === ins.p.key) { ins.p = p; ins.dirty = true; }      // the next one of the same kind keeps the angle
-  if (p !== ins.p) { ins.p = p; ins.zoom = 1; ins.pitch = 0.42; if (p) ins.yaw = p.td; ins.touched = performance.now() - 900; }
+  if (p !== ins.p) { ins.p = p; ins.zoom = 1; if (p) { const s = bestSide(p); ins.yaw = s.yaw; ins.pitch = s.pitch; ins.sway = 0; } ins.touched = performance.now() - 900; }
   masterWords(p);
   if (!p) { closeBig(); return; }
   ins.dirty = true;
@@ -5530,7 +5534,7 @@ function renderInspector() {
 }
 function openBig() {
   if (!ins.p || ins.open) return;
-  ins.open = true; ins.openedAt = performance.now(); ins.zoom = 1;
+  ins.open = true; ins.openedAt = performance.now(); ins.zoom = 1; { const s = bestSide(ins.p); ins.yaw = s.yaw; ins.pitch = s.pitch; ins.sway = 0; ins.touched = performance.now(); }
   $('big').hidden = false; dressIn($('big')); sizeView($('bigView')); ins.dirty = true;
   $('bigClose').focus({ preventScroll: true });
   wake(); tone(620, 0.06, 'triangle', 0.08);
@@ -5542,7 +5546,7 @@ function closeBig() {
 }
 function tickInspector(now, dt) {
   if (S.phase !== 'play' || !ins.p) return false;
-  if (!reduceMotion && !insPts.size && now - ins.touched > 1600 && awake(now)) { ins.yaw += dt * 0.55; if (now - ins.drawn > tierNow().spin) ins.dirty = true; }     // at most about 20 pictures a second, and none once the player has looked away
+  if (!reduceMotion && !insPts.size && now - ins.touched > 1600 && awake(now)) { if (bestSide(ins.p).thin) { const a = ins.sway || 0; ins.sway = a + dt * 0.7; ins.yaw += 0.5 * (Math.sin(ins.sway) - Math.sin(a)); } else ins.yaw += dt * 0.55; if (now - ins.drawn > tierNow().spin) ins.dirty = true; }     // at most about 20 pictures a second, and none once the player has looked away
   if (!ins.dirty) return false;
   const cv = $(ins.open ? 'bigView' : 'insView');
   sizeView(cv);
@@ -5576,10 +5580,12 @@ for (const [id, big] of [['insWell', false], ['bigWell', true]]) {
   el.addEventListener('wheel', e => { e.preventDefault(); if (big) { ins.zoom = Math.max(0.7, Math.min(3.5, ins.zoom * (e.deltaY > 0 ? 0.92 : 1.09))); ins.touched = performance.now(); ins.dirty = true; } }, { passive: false });
 }
 $('insBig').addEventListener('click', openBig);
-$('bigClose').addEventListener('click', closeBig);
-$('bigBack').addEventListener('click', closeBig);
-$('big').addEventListener('click', e => { if (e.target === $('big') && performance.now() - ins.openedAt > 400) closeBig(); });
-document.addEventListener('keydown', e => { if (!ins.open) return; if (e.key === 'Escape') closeBig(); else if (e.key === 'Tab') { e.preventDefault(); $(document.activeElement === $('bigClose') ? 'bigBack' : 'bigClose').focus(); } });
+const backToWork = () => { closeBig(); focusSlots(); };      // the player has seen the piece: now show where such pieces go
+$('bigClose').addEventListener('click', backToWork);
+$('bigBack').addEventListener('click', backToWork);
+$('insGo').addEventListener('click', focusSlots);
+$('big').addEventListener('click', e => { if (e.target === $('big') && performance.now() - ins.openedAt > 400) backToWork(); });
+document.addEventListener('keydown', e => { if (!ins.open) return; if (e.key === 'Escape') backToWork(); else if (e.key === 'Tab') { e.preventDefault(); $(document.activeElement === $('bigClose') ? 'bigBack' : 'bigClose').focus(); } });
 
 /* ---------- which piece is in hand ---------- */
 /* the rack runs from what carries to what is carried: lower pieces first, and the larger one first on the same footing */
@@ -5644,7 +5650,7 @@ function tickHint(now) {
   if (!r.done) return;
   const v = r.value;
   hint.job = null; hint.g = v.g; hint.until = now + (v.d == null ? 2800 : 3800);      // a little longer when the view has to turn first
-  if (v.d != null) { aim(cam.theta + v.d, v.phi); cam.zoom = Math.max(1, cam.zoom); }
+  if (v.d != null) { dropFocus(); aim(cam.theta + v.d, v.phi); cam.zoom = Math.max(1, cam.zoom); }
 }
 /* ---------- slot outlines: every open slot of the stage is a clearly bounded region ----------
    The open slots are drawn once more off screen, each in its own flat number, with the landed pieces as zero in front
@@ -5655,6 +5661,8 @@ function tickHint(now) {
    so what counts as "in front" is exactly what the player sees. */
 const outline = { rt: null, slots: [], n: 0, dirty: true, seen: new Float32Array(25), passes: 0 };
 const idScene = new THREE.Scene(), idBack = new THREE.MeshBasicMaterial({ color: 0x000000 });
+/* the round window of 자리 보기: what stands before the wanted places is left out, here with a hard rim, on the stones themselves with a soft one */
+idBack.onBeforeCompile = sh => { sh.uniforms.uCutAt = CUT.at; sh.uniforms.uCutK = CUT.k; sh.fragmentShader = CUT_HEAD + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (cutAway() > 0.5) discard;'); };
 const idMat = new THREE.ShaderMaterial({
   polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, uniforms: { hop: { value: new THREE.Vector2(-1, 0) }, want: { value: -1 } },      // a slot number of 256 and up: this act can be done now (장인); want picks which of the two are drawn
   vertexShader: 'attribute float slot; uniform vec2 hop; uniform float want; varying float v, k; void main() { k = step(255.5, slot); v = slot - 256.0 * k; if (want < -0.5) k = 1.0; vec3 p = position; if (abs(v - hop.x) < 0.5) p.y += hop.y; gl_Position = want > -0.5 && abs(k - want) > 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0); }',
@@ -5697,7 +5705,18 @@ const lineMat = new THREE.ShaderMaterial({
         vec2 p = at(d), q = at(d * 0.5); s = max(s, max(p.g, q.g));
         vec2 e = d / r; if (abs(p.r - c) > 0.002) n += slit(e, c, p.r); if (abs(q.r - c) > 0.002) core += slit(e, c, q.r);
       }
-      if (n + core < 0.1) discard;
+      if (n + core < 0.1) {
+        /* a place inside or behind: dashes of teal on a pale line, and a breath of teal over it */
+        if (c > 0.002) discard; float b = texture2D(ids, u).b, ring = 0.0;
+        /* a pale rim round the dark line, so that it also stands out on dark stone and in deep shade (a dark one round the pale line of the night) */
+        for (int i = 0; i < 4; i++) { vec2 z = at(i == 0 ? vec2(2.3, 0.0) : i == 1 ? vec2(-2.3, 0.0) : i == 2 ? vec2(0.0, 2.3) : vec2(0.0, -2.3)); if (z.r > 0.002) { ring = 1.0; s = max(s, z.g); } }
+        if (ring > 0.5) { gl_FragColor = vec4(mix(vec3(1.0, 0.95, 0.84), vec3(0.13, 0.07, 0.12), dusk.x), s * 0.85); return; }
+        float l = texture2D(ids, u - vec2(px.x, 0.0)).b, q = texture2D(ids, u + vec2(px.x, 0.0)).b, d = texture2D(ids, u - vec2(0.0, px.y)).b, t = texture2D(ids, u + vec2(0.0, px.y)).b;
+        float gx = step(0.002, abs(l - b)) + step(0.002, abs(q - b)), gy = step(0.002, abs(d - b)) + step(0.002, abs(t - b));
+        if (gx + gy < 0.5) { if (b < 0.002) discard; gl_FragColor = vec4(mix(vec3(0.10, 0.62, 0.66), vec3(0.45, 0.95, 0.95), dusk.x), 0.17); return; }
+        float s2 = gx > gy ? u.y / px.y : u.x / px.x, on = step(mod(s2, 9.0), 5.4);
+        gl_FragColor = vec4(mix(vec3(0.90, 1.0, 0.97), mix(vec3(0.0, 0.40, 0.46), vec3(0.10, 0.72, 0.76), dusk.x), on), mix(0.62, 1.0, on)); return;
+      }
       /* deep brown by day and at sunset, pale at night; on the way there the rim of the line turns first, so it always stands out */
       float dark = mix(dusk.x, dusk.y, min(1.0, core / 2.0)); vec3 ink = mix(vec3(0.21, 0.09, 0.07), vec3(1.0, 0.93, 0.76), dark);
       if (away * s > 0.5) ink = mod(u.x / px.x + u.y / px.y, 11.0) < 7.0 ? mix(vec3(0.78, 0.13, 0.06), vec3(1.0, 0.45, 0.12), dark) : vec3(1.0, 0.95, 0.8);      // to be taken away: striped like site tape
@@ -5752,10 +5771,10 @@ function tickOutline(force) {
   if (!moved) return;
   if (tierNow().skip && !force && !outline.dirty && !outline.held) { outline.held = true; redraw(); return; }      // every other picture while the view turns; the one after always catches up
   outline.held = false;
-  old.set(now); outline.dirty = false; outline.passes++;
+  old.set(now); outline.dirty = false; outline.passes++; CUT.k.value.z = w; CUT.k.value.w = h;
   drawIds(outline.rt, camera);
 }
-function drawIds(rt, c) { renderer.setRenderTarget(rt); if (MG) drawMasterIds(c); else renderer.render(idScene, c); renderer.setRenderTarget(null); }
+function drawIds(rt, c, bare) { renderer.setRenderTarget(rt); if (MG) drawMasterIds(c); else renderer.render(idScene, c); renderer.setRenderTarget(null); if (!bare) drawDeep(rt, c); }
 /* the slot in front under a finger, and the nearest one of the wanted kind that can be seen: anywhere on it, just beside it,
    or, when another slot lies under the finger, within a hair of its edge */
 const EDGE = 6, REACH = 22; let pickBuf = new Uint8Array(4);
@@ -5775,6 +5794,7 @@ function pickSlot(cx, cy, key) {
     if (!isReady(g)) { if (d < near) { near = d; out.wait = g; } } else if (d < best) { best = d; out.hit = g; }
   }
   if (MG && !out.hit && !out.wait) { const g = insideThin(cx, cy, key, at); if (g) out[isReady(g) ? 'hit' : 'wait'] = g; }
+  if (!out.hit && !out.wait && !(out.front && isReady(out.front))) { const g = pickDeep(cx, cy, key); if (g) out.hit = g; else if (key && pickDeep(cx, cy, null)) out.deep = true; }
   return out;
 }
 /* how much of each open slot is in sight from another place on the orbit: a small picture, and a count of its pixels */
@@ -5782,8 +5802,8 @@ const probeCam = new THREE.PerspectiveCamera(), PROBE = 320; let probeRT = null,
 function probe(theta, phi, free) {
   const h = Math.round(PROBE * window.innerHeight / window.innerWidth), n = new Map();
   if (!probeRT || probeRT.height !== h) { if (probeRT) probeRT.dispose(); probeRT = new THREE.WebGLRenderTarget(PROBE, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, stencilBuffer: true }); probeBuf = new Uint8Array(PROBE * h * 4); }
-  probeCam.copy(camera, false); eyeAt(theta, phi, cam.base, probeCam.position); probeCam.lookAt(TARGET); probeCam.updateMatrixWorld();
-  idMat.uniforms.hop.value.set(-1, 0); drawIds(probeRT, probeCam); renderer.readRenderTargetPixels(probeRT, 0, 0, PROBE, h, probeBuf);
+  const cutWas = CUT.k.value.x; CUT.k.value.x = 0; probeCam.copy(camera, false); eyeAt(theta, phi, cam.base, probeCam.position); probeCam.lookAt(TARGET); probeCam.updateMatrixWorld();
+  idMat.uniforms.hop.value.set(-1, 0); drawIds(probeRT, probeCam, true); CUT.k.value.x = cutWas; renderer.readRenderTargetPixels(probeRT, 0, 0, PROBE, h, probeBuf);
   const k = PROBE / window.innerWidth, x0 = free ? FREE.l * k : 0, x1 = free ? FREE.r * k : PROBE, y0 = free ? h - FREE.b * k : 0, y1 = free ? h - FREE.t * k : h;
   for (let y = Math.ceil(y0); y < y1; y++) for (let x = Math.ceil(x0); x < x1; x++) { const v = probeBuf[(y * PROBE + x) * 4]; if (v) n.set(v - 1, (n.get(v - 1) || 0) + 1); }
   return new Map(outline.slots.filter(s => n.has(s.slot)).map(s => [s.g, n.get(s.slot)]));
@@ -5896,7 +5916,7 @@ class MasterRunner {
     if (!this.queue.length) return false;
     const i = Math.max(0, this.queue.indexOf(sel)), key = this.queue.splice(i, 1)[0], p = repOf(key);
     if (!p || !p.geo) return false;
-    drawSolo(p, thumbCv, { yaw: p.td, pitch: 0.42, tight: true, rim: 2.2 });
+    { const s = bestSide(p); drawSolo(p, thumbCv, { yaw: s.yaw, pitch: s.pitch, tight: true, rim: 2.2 }); }
     try { thumbs[key] = thumbCv.toDataURL('image/png'); } catch (e) { thumbs[key] = NO_PIC; }
     for (const b of $('parts').children) if (b.dataset.key === key) b.querySelector('img').src = thumbs[key];
     return true;
@@ -6156,6 +6176,176 @@ function goStart() {
   else startGame();
 }
 $('others').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; S.lvl = +b.dataset.v; renderPicks(); goStart(); });
+/* ---------- places that lie inside, and a camera that goes to look at them ----------
+   Three things share this part:
+   1. which open places are hidden behind what is built, as seen from here (sortSlots): asked of a small picture, at rest or a few times a second;
+   2. those get a second, dashed teal line through the building, and a finger can reach the ones of the kind in hand;
+   3. 자리 보기: the camera glides to the places of the kind in hand. If they cannot be seen from anywhere, a round window opens in what stands before them.
+   Nothing here depends on which place is right for which piece: every hidden place of the stage is drawn alike. */
+const slotFlags = new THREE.DataTexture(new Uint8Array(256 * 4), 256, 1, THREE.RGBAFormat); slotFlags.minFilter = slotFlags.magFilter = THREE.NearestFilter;
+const deepMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { flags: { value: slotFlags }, pick: { value: 0 } },
+  vertexShader: 'attribute float slot; uniform sampler2D flags; uniform float pick; varying float v; void main() { v = slot - 256.0 * step(255.5, slot); vec4 f = texture2D(flags, vec2((v + 0.5) / 256.0, 0.5)); gl_Position = (pick > 0.5 ? f.g : f.r) < 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'varying float v; void main() { gl_FragColor = vec4(0.0, 0.0, (floor(v + 0.5) + 1.0) / 255.0, 0.0); }' });
+const deepScene = new THREE.Scene(), deepMesh = new THREE.Mesh(idMesh.geometry, deepMat); deepMesh.frustumCulled = false; deepScene.add(deepMesh);
+const inner = { set: new Set(), at: 0, seen: '', n: 0, ms: 0 };
+/* the second drawing, on top of the finished slot picture: one draw call, and only while something is hidden */
+function drawDeep(rt, c) { if (!inner.set.size) return; const a = renderer.autoClear; renderer.autoClear = false; deepMesh.geometry = idMesh.geometry; renderer.setRenderTarget(rt); renderer.render(deepScene, c); renderer.setRenderTarget(null); renderer.autoClear = a; }
+
+/* how large a shape would look from a direction if nothing stood before it: its faces summed over 13 directions once, then a handful of products */
+const DIRS13 = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [1, -1, 0], [1, 0, 1], [1, 0, -1], [0, 1, 1], [0, 1, -1], [1, 1, 1], [1, 1, -1], [1, -1, 1], [-1, 1, 1]].map(d => new THREE.Vector3(...d).normalize()), bulk = new WeakMap();
+function bulkOf(geo) {
+  let b = bulk.get(geo); if (b) return b;
+  const p = geo.attributes.position, ix = geo.index, n = cornersOf(geo), A = new Float32Array(13), a = new THREE.Vector3(), q = new THREE.Vector3(), r = new THREE.Vector3(), at = (v, i) => v.fromBufferAttribute(p, ix ? ix.getX(i) : i);
+  for (let i = 0; i + 2 < n; i += 3) { at(a, i); at(q, i + 1).sub(a); at(r, i + 2).sub(a); q.cross(r); const l = q.length(); if (l < 1e-9) continue; q.divideScalar(l); let m = 0, k = 0; for (let j = 0; j < 13; j++) { const d = Math.abs(q.dot(DIRS13[j])); if (d > m) { m = d; k = j; } } A[k] += l / 2; }
+  if (!geo.boundingSphere) geo.computeBoundingSphere(); if (!geo.boundingBox) geo.computeBoundingBox();
+  bulk.set(geo, b = { A, c: geo.boundingBox.getCenter(new THREE.Vector3()), r: geo.boundingBox.getSize(new THREE.Vector3()).length() / 2 }); return b;
+}
+const fv = new THREE.Vector3(), fw3 = new THREE.Vector3();
+function faceArea(geo, ry, v) { const b = bulkOf(geo), c = Math.cos(-ry), s = Math.sin(-ry); fw3.set(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); let t = 0; for (let j = 0; j < 13; j++) if (b.A[j]) t += b.A[j] * Math.abs(fw3.dot(DIRS13[j])); return t / 2; }
+const slotGeo = g => MG ? slotShape(g.userData.piece) : g.geometry;
+function slotSpot(g) { const b = bulkOf(slotGeo(g)); return { c: b.c.clone().applyAxisAngle(THREE.Object3D.DefaultUp, g.rotation.y).add(fv.set(g.position.x, g.userData.piece.oy, g.position.z)), r: b.r }; }
+
+/* count what can be seen of every open place in a picture taken with c */
+let countRT = null, countBuf = null;
+function countSlots(c) {
+  const h = Math.max(1, Math.round(PROBE * window.innerHeight / window.innerWidth)), n = new Uint32Array(257);
+  if (!countRT || countRT.height !== h) { if (countRT) countRT.dispose(); countRT = new THREE.WebGLRenderTarget(PROBE, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, stencilBuffer: true }); countBuf = new Uint8Array(PROBE * h * 4); }
+  idMat.uniforms.hop.value.set(-1, 0); CUT.k.value.z = PROBE; CUT.k.value.w = h; drawIds(countRT, c, true); renderer.readRenderTargetPixels(countRT, 0, 0, PROBE, h, countBuf);
+  for (let i = 0; i < countBuf.length; i += 4) n[countBuf[i]]++;
+  return { n, h };
+}
+/* px² of the small picture that one unit² covers at distance d */
+const perUnit = (h, d) => { const k = h / 2 / Math.tan(camera.fov * Math.PI / 360) / d; return k * k; };
+/* hidden: less than a twelfth of it shows, and no more than a fingertip of it. It counts as seen again only above a sixth, so a line never flickers between the two */
+function sortSlots(now, force) {
+  if (!outline.slots.length || S.phase !== 'play') { if (inner.set.size) { inner.set.clear(); inner.seen = ''; } return; }
+  const e = camera.matrixWorld.elements, key = [e[8], e[9], e[10]].map(v => v.toFixed(3)).join() + [e[12], e[13], e[14]].map(v => v.toFixed(1)).join() + '|' + outline.slots.length + '|' + occN + '|' + stage + '|' + S.placed.length + '|' + (CUT.k.value.x > 0.5), t = tierNow();
+  if (key === inner.seen && !force) return;
+  const still = key === inner.last; inner.last = key;
+  if (!force && !(still || now - inner.at > (t.skip ? 1e9 : 260))) { redraw(); return; }      // weaker phones sort only once the view has come to rest
+  const t0 = performance.now(), { n, h } = countSlots(camera), css = window.innerWidth / PROBE, d = slotFlags.image.data; let changed = false;
+  for (const s of outline.slots) {
+    const g = s.g, was = inner.set.has(g); let hid = false;
+    if (isReady(g)) { const q = slotSpot(g); fv.copy(camera.position).sub(q.c); const dist = fv.length(), a = faceArea(slotGeo(g), g.rotation.y, fv.divideScalar(dist)) * perUnit(h, dist), see = n[s.slot + 1]; hid = see < a * (was ? 0.17 : 0.085) && see * css * css < (was ? 1100 : 700); }
+    if (hid !== was) { changed = true; if (hid) inner.set.add(g); else inner.set.delete(g); }
+  }
+  for (const g of [...inner.set]) if (!outline.slots.some(s => s.g === g)) { inner.set.delete(g); changed = true; }
+  d.fill(0); for (const s of outline.slots) if (inner.set.has(s.g)) d[s.slot * 4] = 255;
+  slotFlags.needsUpdate = true; inner.seen = key; inner.at = now; inner.n++; inner.ms = performance.now() - t0; if (changed) { outline.dirty = true; redraw(); }
+}
+/* a finger on the building with nothing open in front of it: a hidden place of the kind in hand under it, or else any hidden place */
+const PICKR = 12; let deepRT = null; const deepCam = new THREE.PerspectiveCamera(), deepBuf = new Uint8Array(PICKR * PICKR * 16);
+function pickDeep(cx, cy, key) {
+  if (!inner.set.size) return null;
+  if (!deepRT) deepRT = new THREE.WebGLRenderTarget(PICKR * 2, PICKR * 2, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+  const d = slotFlags.image.data, v = camera.view; for (const s of outline.slots) d[s.slot * 4 + 1] = inner.set.has(s.g) && (key == null || s.g.userData.piece.key === key) ? 255 : 0; slotFlags.needsUpdate = true;
+  deepCam.copy(camera, false); deepCam.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX + cx - PICKR, v.offsetY + cy - PICKR, PICKR * 2, PICKR * 2);
+  deepCam.position.copy(camera.position); deepCam.quaternion.copy(camera.quaternion); deepCam.updateMatrixWorld();
+  deepMat.uniforms.pick.value = 1; deepMesh.geometry = idMesh.geometry; const a = renderer.getClearAlpha(), col = renderer.getClearColor(new THREE.Color()).clone(); renderer.setClearColor(0, 0); renderer.setRenderTarget(deepRT); renderer.clear(); renderer.render(deepScene, deepCam); renderer.readRenderTargetPixels(deepRT, 0, 0, PICKR * 2, PICKR * 2, deepBuf); renderer.setRenderTarget(null); renderer.setClearColor(col, a); deepMat.uniforms.pick.value = 0;
+  let best = PICKR, id = 0; for (let y = 0; y < PICKR * 2; y++) for (let x = 0; x < PICKR * 2; x++) { const q = deepBuf[(y * PICKR * 2 + x) * 4 + 2]; if (!q) continue; const r = Math.hypot(x + 0.5 - PICKR, y + 0.5 - PICKR); if (r < best) { best = r; id = q; } }
+  const s = id && outline.slots.find(s => s.slot === id - 1); return s ? s.g : null;
+}
+
+/* ---------- the glide ---------- */
+const FOC = { off: new THREE.Vector3(), to: new THREE.Vector3(), on: false, key: '', stage: -1, tw: null, job: null, group: [], done: new Set(), zoom: 1, theta: 0, phi: 0, cut: null };
+const focMin = () => FOC.on ? Math.min(0.3, FOC.zoom * 0.7) : 0.3;
+function freeFocus() { FOC.on = false; FOC.key = ''; FOC.job = FOC.tw = null; FOC.to.set(0, 0, 0); FOC.cut = null; FOC.done.clear(); redraw(); }
+function dropFocus() { if (!FOC.on && !FOC.job) return; freeFocus(); cam.zoom = 1; }
+function resetFocus() { if (FOC.on) cam.zoom = 1; freeFocus(); FOC.off.set(0, 0, 0); CUT.k.value.x = 0; CUT.s = 0; }
+/* the way a place faces: across its broad side, away from the middle of the building; a place without a broad side faces away from the middle */
+function facing(g, c) {
+  const b = bulkOf(slotGeo(g)), ry = g.rotation.y, h = new Float32Array(4), dirs = [0, 6, 2, 5].map(j => DIRS13[j]); [0, 6, 2, 5].forEach((j, i) => h[i] = b.A[j]);
+  let k = 0, sum = 1e-6; h.forEach((v, i) => { sum += v; if (v > h[k]) k = i; }); const out = Math.hypot(c.x, c.z) > 3 ? Math.atan2(c.z, c.x) : cam.theta;
+  if (h[k] / sum < 0.5) return out;
+  fv.copy(dirs[k]).applyAxisAngle(THREE.Object3D.DefaultUp, ry); const a = Math.atan2(fv.z, fv.x); return Math.cos(a - out) >= 0 ? a : a + Math.PI;
+}
+const turn = a => { a %= Math.PI * 2; return a > Math.PI ? a - Math.PI * 2 : a < -Math.PI ? a + Math.PI * 2 : a; };
+/* the camera must stay outside the building: how far out from c along v the model ends */
+function wayOut(c, v) {
+  let t = 1e9; const R = MG ? 74 : (LM.fitW || FIT_W) / 2, H = STAGE_TOP[Math.min(stage, STAGE_TOP.length - 1)] + 6 || LM.MODEL_H, a = v.x * v.x + v.z * v.z, b = c.x * v.x + c.z * v.z, q = c.x * c.x + c.z * c.z - R * R;
+  if (a > 1e-6) t = (-b + Math.sqrt(Math.max(0, b * b - a * q))) / a; if (v.y > 1e-4) t = Math.min(t, Math.max(0, (H - c.y) / v.y)); return Math.max(20, t);
+}
+function* focusJob(key) {
+  let mine = ghosts.filter(g => g.userData.piece.key === key); if (mine.some(isReady)) mine = mine.filter(isReady);      // none can be done yet: show where they will go
+  const all = mine.map(g => { const q = slotSpot(g); return { g, c: q.c, r: q.r, a: facing(g, q.c) }; }); if (!all.length) return null;
+  let left = all.filter(q => !FOC.done.has(q.g)); if (!left.length) { FOC.done.clear(); left = all; }
+  /* start from the one that already faces this way most, and take in the neighbours that face the same way */
+  const near = q => Math.abs(turn(q.a - cam.theta)); left.sort((a, b) => near(a) - near(b) || a.c.y - b.c.y); const seed = left[0], w = window.innerWidth, h = window.innerHeight, side = Math.min(FREE.r - FREE.l, FREE.b - FREE.t), T = Math.tan(camera.fov * Math.PI / 360);
+  /* no more neighbours than still leaves one place about 44 points wide */
+  const span = Math.min(Math.max(26, seed.r * 2.2), Math.max(1, seed.r * 2 * 0.42 * side / 44 - seed.r));
+  const group = all.filter(q => q === seed || Math.abs(turn(q.a - seed.a)) < 0.6 && q.c.distanceTo(seed.c) < span), box = new THREE.Box3(); for (const q of group) box.union(new THREE.Box3().setFromCenterAndSize(q.c, new THREE.Vector3(q.r, q.r, q.r).multiplyScalar(1.5)));
+  const wide = box.getCenter(new THREE.Vector3()), R = Math.max(4, ...group.map(q => q.c.distanceTo(wide) + q.r * 0.75));
+  const want = R / 0.42 * h / Math.max(80, side) / T, v = new THREE.Vector3(), top = maxPhi() - 0.02, ask = (theta, phi, back) => {
+    const s = Math.sin(phi); v.set(s * Math.cos(theta), Math.cos(phi), s * Math.sin(theta)); const d = Math.min(cam.base * 0.94, Math.max(want, wayOut(wide, v) + 16));
+    if (wide.y + d * Math.cos(phi) < 2) return null;
+    probeCam.copy(camera, false); probeCam.position.copy(wide).addScaledVector(v, d); probeCam.lookAt(wide); probeCam.updateMatrixWorld(); const keep = CUT.k.value.x, was = CUT.at.value.clone(); CUT.k.value.x = 0; if (back != null) { CUT.k.value.x = 1; setCut(probeCam, { c: wide, r: cutR, back }); } const m = countSlots(probeCam); CUT.k.value.x = keep; CUT.at.value.copy(was);
+    const css = w / PROBE; let part = 0, px = 0, face = 0, got = 0; for (const q of group) { const s2 = outline.slots.find(o => o.g === q.g); if (!s2) continue; fv.copy(probeCam.position).sub(q.c); const dd = fv.length(), a = faceArea(slotGeo(q.g), q.g.rotation.y, fv.divideScalar(dd)) * perUnit(m.h, dd), n = m.n[s2.slot + 1]; face += a; if (n > a * 0.3) got++; const f = Math.min(1, n / Math.max(1, a)); if (f * Math.min(1, n * css * css / 400) > part) { part = f * Math.min(1, n * css * css / 400); px = n * css * css; } }
+    return { theta, phi, d, part, px, face, got };
+  };
+  const cutR = R * 1.25 + 3, tried = []; let best = null; const rate = o => o.part + 0.5 * o.got / group.length;
+  const ways = []; for (const phi of [Math.min(1.2, top), 0.8, top]) for (const k of [0, 0.35, -0.35, 0.7, -0.7]) ways.push([k, phi]); ways.push([0, 0.45]); for (const phi of [Math.min(1.2, top), 0.8]) for (const k of [1.1, -1.1, 1.6, -1.6, 2.2, -2.2, Math.PI]) ways.push([k, phi]);
+  for (const [i, [k, phi]] of ways.entries()) {
+    const o = ask(seed.a + k, phi); if (!o) continue;
+    if (!best || rate(o) > rate(best)) best = o; o.k = k; tried.push(o);
+    if (o.part > 0.55 && o.got >= group.length * 0.6) return { ...o, c: wide, R, group };
+    if (i === 9 && best.part > 0.4) break; yield;
+  }
+  if (best && best.part >= 0.3) return { ...best, c: wide, R, group };
+  /* nowhere to be seen from: open the window, from the sides where the places are largest, a little before them or right at them, and take what shows most */
+  { const o = ask(seed.a, 0.3); if (o) { o.k = 0; tried.push(o); } }
+  const deep = v => { let m = 0; for (const q of group) { const b = slotGeo(q.g).boundingBox, h = b.getSize(new THREE.Vector3()).multiplyScalar(0.5), l = v.clone().applyAxisAngle(THREE.Object3D.DefaultUp, -q.g.rotation.y); m = Math.max(m, q.c.clone().sub(wide).dot(v) + Math.abs(l.x) * h.x + Math.abs(l.y) * h.y + Math.abs(l.z) * h.z); } return m; };
+  tried.sort((a, b) => b.face * (1 - Math.abs(b.k) * 0.12) - a.face * (1 - Math.abs(a.k) * 0.12)); let win = null, n = 0;
+  for (const t of [...tried.slice(0, 6), ...tried.filter(q => Math.abs(q.k) > 1).slice(0, 3)]) { const e = deep(new THREE.Vector3(Math.sin(t.phi) * Math.cos(t.theta), Math.cos(t.phi), Math.sin(t.phi) * Math.sin(t.theta)));
+    for (const back of [e + 0.8, e * 0.5, 0]) { const o = ask(t.theta, t.phi, back); if (o && (!win || rate(o) > rate(win) * 1.1)) win = { ...o, back }; if (win && win.part > 0.5) break; if (++n % 2 === 0) yield; }
+    if (win && win.part > 0.5) break; }
+  if (!win || best && best.part >= win.part) return { ...best, c: wide, R, group };
+  return { ...win, c: wide, R, group, cut: true, cutR };
+}
+/* asked for with the button on the card, or by closing the enlarged piece. Free, and it marks nothing: it only goes and looks */
+function focusSlots() {
+  if (S.phase !== 'play' || !sel || !ghosts.length) return; wake();
+  if (MG && !canPlace(sel)) toast('아직 차례가 아닌 자리예요', 1300, 'wait');
+  clearHint(); $('coach').hidden = true; if (FOC.key !== sel || FOC.stage !== stage) FOC.done.clear(); FOC.job = focusJob(sel); FOC.key = sel; FOC.stage = stage; cam.tTheta = cam.tPhi = null; tone(520, 0.07, 'sine', 0.08); redraw();
+}
+function goFocus(r) {
+  for (const q of r.group) FOC.done.add(q.g);
+  FOC.on = true; FOC.group = r.group.map(q => q.g); FOC.zoom = r.d / cam.base; FOC.theta = r.theta; FOC.phi = r.phi; FOC.to.copy(r.c); FOC.to.y -= tgtY; FOC.n = S.placed.length;
+  FOC.cut = r.cut ? { c: r.c.clone(), r: r.cutR, back: r.back } : null; last = performance.now();
+  FOC.tw = { t: 0, len: reduceMotion ? 0 : 0.7, th: cam.theta, dt: turn(r.theta - cam.theta), ph: cam.phi, d: cam.dist, o: FOC.off.clone(), ty: TARGET.y }; cam.zoom = FOC.zoom;
+}
+function tickFocus(dt, now) {
+  if (FOC.job) { const t0 = performance.now(); let r; do r = FOC.job.next(); while (!r.done && performance.now() - t0 < 12); redraw(); if (r.done) { FOC.job = null; if (r.value) goFocus(r.value); } }
+  if ((FOC.on || FOC.key) && !FOC.job && (S.phase !== 'play' || stage !== FOC.stage || sel !== FOC.key)) dropFocus();
+  else if (FOC.on && !FOC.tw && cam.zoom >= 1) { freeFocus(); }
+  const w = FOC.tw;
+  if (w) {
+    if (pts.size) { FOC.tw = null; cam.zoom = cam.dist / cam.base; FOC.to.copy(FOC.off); }      // a finger takes over where the view stands
+    else { w.t += dt; const u = w.len ? Math.min(1, w.t / w.len) : 1, k = u * u * (3 - 2 * u); cam.theta = w.th + w.dt * k; cam.phi = w.ph + (FOC.phi - w.ph) * k; cam.dist = w.d + (cam.base * cam.zoom - w.d) * k; FOC.off.lerpVectors(w.o, FOC.to, k); redraw(); if (u >= 1) FOC.tw = null; }
+  } else if (FOC.off.distanceToSquared(FOC.to) > 1e-4) { FOC.off.lerp(FOC.to, reduceMotion ? 1 : Math.min(1, dt * 5)); redraw(); }
+  /* the window: it stays while the view turns a little, and closes when it turns away, when something is placed, or with the focus */
+  if (FOC.cut && !FOC.tw && (Math.abs(turn(cam.theta - FOC.theta)) > 0.75 || Math.abs(cam.phi - FOC.phi) > 0.55 || cam.zoom > FOC.zoom * 1.9 || S.placed.length !== FOC.n)) FOC.cut = null;
+  const goal = FOC.cut && !FOC.tw ? 1 : 0; if (FOC.cut) CUT.last = FOC.cut; if (CUT.s !== goal) { CUT.s = reduceMotion ? goal : goal ? Math.min(1, CUT.s + dt * 3.5) : Math.max(0, CUT.s - dt * 4); outline.dirty = true; redraw(); }
+}
+/* after the camera has been set for this picture */
+function setCut(cm, c) {
+  const e = cm.matrixWorld.elements; fv.copy(c.c).project(cm); const x = fv.x * 0.5 + 0.5, y = fv.y * 0.5 + 0.5, far = fw3.copy(c.c).sub(cm.position).length(), d = Math.max(cm.near + 1, far - c.back), px = c.r / Math.tan(cm.fov * Math.PI / 360) / far / 2;
+  fv.set(-e[8], -e[9], -e[10]).multiplyScalar(d).add(cm.position).project(cm); CUT.at.value.set(x, y, Math.min(0.48, Math.max(0.09, px)), fv.z * 0.5 + 0.5);
+}
+function aimCut() { CUT.k.value.x = CUT.s; if (CUT.s && CUT.last) setCut(camera, CUT.last); }
+/* ---------- the side of a piece that says most: the largest face, as the rack shows it ---------- */
+const sideOf = new WeakMap();
+function bestSide(p) {
+  let s = sideOf.get(p.geo); if (s && s.ry === p.ry) return s;
+  const area = (yaw, pitch) => faceArea(p.geo, p.ry, fv.set(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw))); let most = 0, least = 1e9; const l = [];
+  for (let i = 0; i < 24; i++) { const yaw = p.td + i * Math.PI / 12, a = area(yaw, 0.42); l.push([yaw, a]); most = Math.max(most, a); least = Math.min(least, a); }
+  l.sort((a, b) => Math.abs(turn(a[0] - p.td)) - Math.abs(turn(b[0] - p.td))); const yaw = area(p.td, 0.42) > most * 0.8 ? p.td : l.find(q => q[1] > most * 0.94)[0];
+  const lies = area(yaw, 1) > area(yaw, 0.42) * 1.45; sideOf.set(p.geo, s = { ry: p.ry, yaw, pitch: lies ? 0.95 : 0.42, thin: least < most * 0.5 }); return s;
+}
+$('insGo').addEventListener('pointerdown', e => e.stopPropagation());      // the well around it turns the piece
+/* stages of windows and carvings open with the view that shows most of their places (measured over 80 views each); a fourth value: this side, not the opposite one */
+SAGRADA.LOOK = [[/^파사드 구조/, 1.96, 0.5, true], [/^창틀 아치 틀 세/, 2.36, 0.4], [/^창틀 돌/, 1.18, 0.62], [/^서쪽 파사드/, 3.93, 0.62, true], [/^파사드 조각/, 3.14, 1.4, true], [/과일/, 0, 0.5, true], [/^창살과/, 1.96, 0.62]];
+PARIS_GOTHIC.LOOK = [[/^창 트레이서리/, 4.71, 1.4, true], [/^납선과/, 5.11, 1.4, true]];
+SEOUL_GATE.LOOK = [[/^창호·/, 1.96, 1.4], [/^단청과 현판/, 1.96, 1.4]];
 /* ---------- the time of day: one clock for the whole page ----------
    Day, sunset and night each hold for five minutes and then melt into the next. The vertices carry only a role
    and a shade, so a blend is one small array of uniforms per frame, never a repaint of the model. */
@@ -6320,7 +6510,7 @@ function currentStage() {
   for (let i = 0; i < STAGES.length; i++) if (BY_STAGE[i].some(p => !placedSet.has(p.id))) return i;
   return STAGES.length;
 }
-function setPhase(p) { redraw();
+function setPhase(p) { redraw(); resetFocus();
   S.phase = p;
   $('intro').hidden = p !== 'intro';
   $('result').hidden = p !== 'done';
@@ -6331,7 +6521,7 @@ function setPhase(p) { redraw();
   document.body.classList.toggle('on-land', p === 'land');
   canvas.setAttribute('aria-label', p === 'land' ? '내 땅. 한 손가락으로 이동, 두 손가락으로 확대와 회전' : '3D 조립 화면. 드래그로 회전, 두 손가락으로 확대');
   document.body.classList.toggle('playing', p === 'play'); document.body.classList.toggle('master', p === 'play' && !!MG);
-  $('coachText').textContent = MG ? '진한 선이 지금 할 수 있는 자리, 흐린 선은 아직 차례가 아닌 자리예요. 하는 대로 저장됩니다.' : '놓을 조각은 자동으로 골라집니다. 맞는 자리를 찾아 탭하세요. 막히면 힌트를 쓰세요.';
+  $('coachText').textContent = MG ? '진한 선은 지금 할 자리, 흐린 선은 아직 차례가 아닌 자리, 점선은 안쪽에 가려진 자리예요. 안 보이면 ‘자리 보기’를 누르세요.' : '놓을 조각은 자동으로 골라집니다. 맞는 자리를 찾아 탭하세요. 점선은 안쪽에 가려진 자리예요. 안 보이면 ‘자리 보기’를 누르세요.';
   $('picker').hidden = p !== 'intro';
   $('inspect').hidden = p !== 'play';
   $('landBtn').hidden = !done.size; storyDot(); if (p !== 'play') hideStoryCard();
@@ -6524,7 +6714,7 @@ function fit() {
   if (cam.phi > maxPhi()) aim(null, 1.4);
   const low = underEaves() ? LM.id + S.lvl + '.' + stage : '';
   if (low !== fit.low) { fit.low = low; if (low && cam.phi < 1.5) aim(null, 1.5); }      // such a stage opens with a look at the walls, not at the roof
-  const lk = lookOf(), lid = lk ? LM.id + S.lvl + '.' + stage : ''; if (lid !== fit.look) { fit.look = lid; if (lk) { const t = lk[1] - cam.theta; aim(cam.theta + t - Math.PI * Math.round(t / Math.PI), lk[2]); } }
+  const lk = lookOf(), lid = lk ? LM.id + S.lvl + '.' + stage : ''; if (lid !== fit.look) { fit.look = lid; if (lk) { const t = lk[1] - cam.theta; const hf = lk[3] ? Math.PI * 2 : Math.PI; aim(cam.theta + t - hf * Math.round(t / hf), lk[2]); } }
   if (S.phase === 'land') return;
   const viewTop = S.phase === 'play' ? Math.min(LM.MODEL_H, Math.max(34, STAGE_TOP[stage] + 6)) : LM.MODEL_H;
   const head = S.phase === 'play' ? LM.head || 0 : 0;                 // clearance under the HUD for wide, low models
@@ -6593,7 +6783,7 @@ canvas.addEventListener('pointermove', e => {
   } else if (pts.size === 2) {
     const [a, b] = [...pts.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinch > 0 && d > 0) cam.zoom = Math.max(0.3, Math.min(1.5, cam.zoom * pinch / d));
+    if (pinch > 0 && d > 0) cam.zoom = Math.max(focMin(), Math.min(1.5, cam.zoom * pinch / d));
     pinch = d;
   }
 });
@@ -6609,7 +6799,7 @@ canvas.addEventListener('pointercancel', e => endPointer(e, true));
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
   if (S.phase === 'land') return;
-  cam.zoom = Math.max(0.3, Math.min(1.5, cam.zoom * (e.deltaY > 0 ? 1.08 : 0.93)));
+  cam.zoom = Math.max(focMin(), Math.min(1.5, cam.zoom * (e.deltaY > 0 ? 1.08 : 0.93)));
   lastInput = performance.now();
 }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());
@@ -6618,8 +6808,8 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 function tap(cx, cy) {
   wake();
   if (!ghosts.length) return;
-  const { front, hit, wait } = pickSlot(cx, cy, sel);
-  if (hit) place(hit); else if (wait) early(wait); else if (front) wrong(front);
+  const { front, hit, wait, deep } = pickSlot(cx, cy, sel);
+  if (hit) place(hit); else if (wait) early(wait); else if (front) wrong(front); else if (deep) toast('안쪽의 다른 자리예요', 1100, 'wait');
 }
 
 $('parts').addEventListener('click', e => {
@@ -6655,7 +6845,7 @@ const dummy = new THREE.Object3D();
 let last = performance.now(), hudClock = 0; loop.eye = new Array(32).fill(0);
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));      // after a long load the frame's own time can lie before last
   sampleQ(now); benchQ(); perfTag(now);
   tickSky(Math.min(1, (now - last) / 1000), now);
   last = now;
@@ -6669,6 +6859,7 @@ function loop(now) {
 
   const idle = now - lastInput > 2500 && !pts.size && awake(now);
   if (S.phase !== 'play' && idle && !reduceMotion) cam.theta += dt * 0.2;
+  tickFocus(dt, now);
   if (cam.tTheta != null) {
     let d = (cam.tTheta - cam.theta) % (Math.PI * 2);
     if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2;
@@ -6679,14 +6870,14 @@ function loop(now) {
     cam.phi += (cam.tPhi - cam.phi) * Math.min(1, dt * 4);
     if (Math.abs(cam.tPhi - cam.phi) < 0.005) cam.tPhi = null;
   }
-  cam.dist += (cam.base * cam.zoom - cam.dist) * Math.min(1, dt * 8);
+  if (!FOC.tw) cam.dist += (cam.base * cam.zoom - cam.dist) * Math.min(1, dt * 8);
   TARGET.y += (tgtY - TARGET.y) * Math.min(1, dt * 6);
   const sp = Math.sin(cam.phi);
   camera.position.set(
-    TARGET.x + cam.dist * sp * Math.cos(cam.theta),
-    TARGET.y + cam.dist * Math.cos(cam.phi),
-    TARGET.z + cam.dist * sp * Math.sin(cam.theta));
-  camera.lookAt(TARGET);
+    TARGET.x + FOC.off.x + cam.dist * sp * Math.cos(cam.theta),
+    Math.max(FOC.on ? 1.5 : -1e9, TARGET.y + FOC.off.y + cam.dist * Math.cos(cam.phi)),
+    TARGET.z + FOC.off.z + cam.dist * sp * Math.sin(cam.theta));
+  camera.lookAt(fw3.copy(TARGET).add(FOC.off)); camera.updateMatrixWorld(); aimCut(); sortSlots(now);
 
   /* while something moves, weaker phones redraw the shadows less often, or only once it has come to rest */
   const stir = anims.length > 0 || !!(MG && MG.fx.length), nth = tierNow().every, shadowNow = stir ? nth > 0 && picture % nth === 0 : shadowDirty;
@@ -6746,7 +6937,7 @@ function loop(now) {
   renderer.info.autoReset = false; renderer.info.reset();
   const solo = [MG && S.phase === 'play' && MG.tickPics(), tickInspector(now, dt)].some(Boolean);
   if (must || slow || solo) {
-    wantDraw = cyc.fresh = false; loop.eye = eye; picture++; tickOutline(); sizeHalos();
+    wantDraw = cyc.fresh = false; loop.eye = eye; picture++; tickOutline(); sizeHalos(); CUT.k.value.z = canvas.width; CUT.k.value.w = canvas.height;
     renderer.shadowMap.needsUpdate = shadowNow && !!tierNow().shadow;
     renderer.render(scene, camera);
     lastDraw = now; Q.drew = true; Q.calls = renderer.info.render.calls; Q.tris = renderer.info.render.triangles;
@@ -7400,7 +7591,7 @@ function flyToLandmark(id) { const l = S.lm.find(q => q.id === id), k = LMK.get(
 /* an opening view that has every landmark on the land in it, clear of the buttons */
 function frameAll() {
   tween = null; Object.assign(cam, { x: 20, z: 60, yaw: 0, tilt: portrait() && mode !== 'edit' ? 0.2 : 0, dist: portrait() ? 1000 : 800 }); if (!S.lm.length || !W) return;
-  const ed = mode === 'edit', q = portrait() ? [16, 118, W - 16, H - (ed ? 262 : 60)] : [ed ? 24 : 20, 62, W - (ed ? 172 : 20), H - (ed ? 74 : 26)], P = [];
+  const ed = mode === 'edit', q = portrait() ? [16, 118, W - 16, H - (ed ? document.querySelector('#world.w-tall') ? 310 : 262 : 60)] : [ed ? 24 : 20, 62, W - (ed ? 172 : 20), H - (ed ? 74 : 26)], P = [];
   for (const l of S.lm) { const k = LMK.get(l.id), e = posOf(l), y = groundY(l, k) + k.spec.ground, h = k.height || k.lm.MODEL_H * LS; for (let i = 0; i < 8; i++) { const a = sePoint(i / 8 * TAU, k.spec.fp), b = toLand(e, a[0], a[1]); P.push([b[0], y, b[1]]); } P.push([l.x, y + h, l.z]); }
   /* how much the landmarks stand in front of one another on screen: 9 points each */
   const hides = () => { const B = []; for (let i = 0; i < P.length; i += 9) { const s = P.slice(i, i + 9).map(p => project(p[0], p[1], p[2])), X = s.map(q => q.x), Y = s.map(q => q.y); B.push([Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]); } let o = 0; for (let i = 0; i < B.length; i++) for (let j = 0; j < i; j++) { const a = B[i], b = B[j], w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); if (w > 0 && h > 0) o += w * h / Math.min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1])); } return o; };
@@ -7675,8 +7866,10 @@ function makeUI() {
   const dressUp = r => K.dressIn(r || el), set = (e, c) => { if (e.dataset.c !== c) { e.dataset.c = c; K.dress(e); } };
   const card = (attrs, pic, name, cls) => '<button type="button" class="w-card ' + (cls || '') + '" ' + attrs + ' data-k="slot" data-s="' + (name.length % 5 + 1) + '"><span class="w-pic">' + pic + '</span><span class="w-nm">' + name + '</span></button>';
   const rank = k => S.lm.some(l => l.id === k.id) ? 1 : O.completed.includes(k.id) ? 0 : 2;                  // waiting to be placed, placed, still to be built
+  /* the edges of a row that goes on fade out; in portrait the shelf is taller while cards with a button under them are on it */
+  const more = () => { for (const b of [$('wItems'), el.querySelector('.w-tabs')]) { const row = portrait(), at = row ? b.scrollLeft : b.scrollTop, end = row ? b.scrollWidth - b.clientWidth : b.scrollHeight - b.clientHeight; b.classList.toggle('m0', at > 6); b.classList.toggle('m1', at < end - 6); } };
   function items() {
-    const box = $('wItems'); let h = '';
+    const box = $('wItems'); let h = ''; el.classList.toggle('w-tall', cat === 'lm' && [...LMK.values()].some(k => rank(k) === 2));
     if (cat === 'lm') for (const k of [...LMK.values()].sort((a, b) => rank(a) - rank(b))) {
       const on = S.lm.some(l => l.id === k.id), done = on || O.completed.includes(k.id), t = O.thumbs && O.thumbs[k.id], pic = (t ? '<img src="' + t + '" alt="" draggable="false">' : ic('w_lm')) + (done ? '' : '<i class="w-lk" data-k="token" data-c="brown" data-s="2">' + ic('w_lock') + '</i>') + (on ? '<i class="w-ck" data-k="token" data-c="olive" data-s="2">' + ic('check') + '</i>' : '');
       const book = O.onStory && O.hasStory(k.id) ? '<button type="button" class="w-story" data-story="' + k.id + '" aria-label="' + k.lm.displayName + ' 이야기 읽기"><span data-k="token" data-c="orange" data-s="4">' + ic('book') + '</span></button>' : '';
@@ -7685,7 +7878,7 @@ function makeUI() {
     for (const s of STROKES[cat] || []) h += card('data-stroke="' + s[0] + '" aria-pressed="' + !!(tool && tool.k === 'stroke' && tool.t === s[0]) + '"', swatch(s[0]), s[1]);
     if (cat === 'ground') h = GROUND.map(g => card('data-ground="' + g[0] + '" aria-pressed="' + !!(tool && tool.k === 'ground' && tool.op === g[0]) + '"', '<span class="w-gi">' + ic(g[2]) + '</span>', g[1])).join('') + h;
     for (const t of TYPES) if (PROPS[t].cat === cat) h += card('data-prop="' + t + '" aria-pressed="' + !!(tool && tool.k === 'prop' && tool.t === t) + '"', '<img src="' + (propThumb[t] || '') + '" alt="" draggable="false">', PROPS[t].name);
-    const y = box.scrollTop, x = box.scrollLeft; box.innerHTML = h; dressUp(box); box.scrollTop = y; box.scrollLeft = x;
+    const y = box.scrollTop, x = box.scrollLeft; box.innerHTML = h; dressUp(box); box.scrollTop = y; box.scrollLeft = x; more();
   }
   const tipKey = () => !tool || mode !== 'edit' ? '' : tool.k === 'prop' && PROPS[tool.t].lay ? 'line' : tool.k === 'lm' && O.coach && !S.lm.length ? 'first' : tool.k;
   const me = {
@@ -7713,6 +7906,7 @@ function makeUI() {
   $('wClear').onclick = () => me.confirm(true); $('wNo').onclick = () => me.confirm(false); $('wYes').onclick = () => { me.confirm(false); setTool(null); clearAll(); me.toast('땅을 비웠어요', 'teal'); };
   $('wPhoto').onclick = () => { select(null); photo = true; el.classList.add('photo'); me.toast('화면을 누르면 돌아와요', 'teal'); invalidate(); }; $('wBuild').onclick = () => { save(); if (O.onClose) O.onClose(); };
   el.querySelector('.w-tabs').onclick = e => { const b = e.target.closest('.w-tab'); if (!b) return; cat = b.dataset.cat; tool = null; $('wItems').scrollTop = $('wItems').scrollLeft = 0; me.refresh(); };
+  for (const b of [$('wItems'), el.querySelector('.w-tabs')]) b.addEventListener('scroll', more, { passive: true }); if (window.ResizeObserver) new ResizeObserver(() => { more(); dressUp(); }).observe($('wItems'));
   $('wItems').addEventListener('pointerdown', e => { const b = e.target.closest('[data-lm]'); if (b && !b.classList.contains('on')) cardDrag(b.dataset.lm, e); });
   $('wItems').addEventListener('click', e => {
     if (me.dragged) return; const b = e.target.closest('button'); if (!b) return; const d = b.dataset, same = (k, v, f) => tool && tool.k === k && tool[f || 't'] === v;
