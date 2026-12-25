@@ -1,10 +1,10 @@
 /* 오프라인 재생. 빌드마다 캐시 이름과 목록이 바뀐다. */
 'use strict';
-const HASH = '6da6a29e3f10', FILES = [
+const HASH = '290ed9951146', FILES = [
  "./",
  "assets/about.6bdcf37500.js",
- "assets/game.9bd15afc6e.js",
- "assets/host.defc0a324f.js",
+ "assets/game.a43fb1b762.js",
+ "assets/host.311d07db0e.js",
  "assets/style.b28ae1219c.css",
  "assets/three-r128.9274bbcec8.min.js",
  "fonts/fonts.2d298c1229.css",
