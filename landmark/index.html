@@ -27,13 +27,13 @@
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="들판과 강가에 놓인 다섯 랜드마크와 '뚝딱 세계일주' 간판">
+<meta property="og:image:alt" content="들판과 강가에 놓인 여섯 랜드마크와 '뚝딱 세계일주' 간판">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="뚝딱 세계일주">
 <meta name="twitter:description" content="조각을 맞춰 세계의 랜드마크를 뚝딱 세우는 3D 퍼즐">
 <meta name="twitter:image" content="https://kkyu6513.github.io/landmark/og.jpg">
 <link rel="stylesheet" href="fonts/fonts.2d298c1229.css">
-<link rel="stylesheet" href="assets/style.d09e106b87.css">
+<link rel="stylesheet" href="assets/style.b28ae1219c.css">
 </head>
 <body>
 <div id="stars-bg" aria-hidden="true"></div>
@@ -62,10 +62,11 @@
 <div id="gain" class="sign" aria-hidden="true"></div>
 
 <div id="tools" hidden>
+  <button class="press" id="backBtn" type="button" data-k="token" data-c="teal" data-s="3" aria-label="저장하고 건물 고르는 화면으로"><u data-i="down"></u></button>
   <button class="tool press" id="pauseBtn" type="button" data-k="jelly" data-c="brown" data-s="4" aria-label="잠깐 멈춤"><u data-i="pause"></u></button>
   <button class="tool press" id="bookBtn" type="button" data-k="jelly" data-c="olive" data-s="6" aria-label="이야기 읽기"><u data-i="book"></u><span class="dot" id="storyDot" data-k="token" data-c="red" data-s="5" hidden></span></button>
   <button class="tool press" id="soundBtn" type="button" data-k="jelly" data-c="teal" data-s="2"><span id="soundIc"></span></button>
-  <button class="tool press" id="hintBtn" type="button" data-k="jelly" data-c="orange" data-s="7"><u data-i="bulb"></u><span class="sign">힌트</span><span class="badge sign" data-k="token" data-c="red" data-s="5"><span id="hintN">3</span></span></button>
+  <button class="tool press" id="hintBtn" type="button" data-k="jelly" data-c="orange" data-s="7"><u data-i="bulb"></u><span class="sign">힌트</span><span class="badge sign" data-k="tag" data-c="red" data-s="5"><span id="hintN">3</span></span></button>
 </div>
 
 <section id="tray" data-k="rack" data-s="6" hidden aria-label="조각 선반">
@@ -129,7 +130,7 @@
   <div class="row">
     <button class="pill press" id="landGo" type="button" data-k="pill" data-c="red" data-s="6"><u data-i="home"></u><span>내 땅에 놓기</span></button>
     <button class="pill press" id="againBtn" type="button" data-k="pill" data-c="olive" data-s="5">다시 조립</button>
-    <button class="pill press" id="wayBtn" type="button" data-k="pill" data-c="teal" data-s="8">처음으로</button>
+    <button class="pill press" id="wayBtn" type="button" data-k="pill" data-c="teal" data-s="8"><u data-i="down"></u><span>건물 고르기</span></button>
   </div>
 </section>
 
@@ -197,8 +198,8 @@
 </div></div></div>
 
 <script src="assets/three-r128.9274bbcec8.min.js"></script>
-<script src="assets/host.ea4c621fa5.js"></script>
-<script src="assets/game.629261f76e.js"></script>
+<script src="assets/host.defc0a324f.js"></script>
+<script src="assets/game.9bd15afc6e.js"></script>
 <script src="assets/about.6bdcf37500.js"></script>
 </body>
 </html>
