@@ -641,6 +641,29 @@ h2{font-size:38px;letter-spacing:.06em}
 #picker.more .parts{margin:38px 0 calc(42px + var(--safe-b))}
 #lmPrev{top:calc(52px + var(--safe-t))}
 @media (orientation:portrait){#picker.more .parts{margin:0 41px}#picker.more .lmmore{top:calc(29px + var(--safe-t))}#lmNext{right:3px}#lmPrev{left:3px}}
+/* ---------- the easier 쉬움, on trial ---------- */
+.wherebox{position:absolute;left:4px;top:4px;width:60px;height:58px;z-index:1;display:flex;flex-direction:column;align-items:center;pointer-events:none;background:#fff3dc;border:2px solid #3a1c16;border-radius:7px 9px 8px 10px;overflow:hidden}
+.wherebox[hidden]{display:none}
+#inspect.where #insView{top:27px;height:calc(100% - 58px)}
+.well .wherebox canvas{position:static;width:100%;height:auto;flex:1;min-height:0;object-fit:contain}
+.wherebox i{font-style:normal;font-family:var(--font-sign);font-size:11px;line-height:13px;color:#3a1c16}
+#bigWhere{left:10px;top:10px;width:150px;height:134px;border-width:3px;border-radius:11px 14px 12px 15px}
+#bigWhere i{font-size:16px;line-height:21px}
+.coach.tapme{pointer-events:auto;cursor:pointer}
+.coach.steps #coachText{display:grid;gap:3px;font-size:14px;line-height:1.3}
+.coach.steps #coachText span{display:flex;align-items:center;gap:7px}
+.coach.steps #coachText b{flex:0 0 19px;height:19px;border-radius:50%;display:grid;place-items:center;font-family:var(--font-sign);font-size:13px;line-height:1;color:#fff3dc;background:#3a1c16}
+.pick .eztag{position:absolute;left:-5px;top:-14px;height:19px;padding:0 7px 1px;display:grid;place-items:center;z-index:2;font-family:var(--font-sign);font-size:12px;line-height:1;letter-spacing:-.02em;white-space:nowrap;color:var(--paper-t);text-shadow:0 1px 0 var(--sh);pointer-events:none}
+.pick .eztag .sm{display:none}
+.lm .ezcard{position:absolute;right:-4px;bottom:-5px;height:19px;padding:0 6px 1px;display:grid;place-items:center;font-family:var(--font-sign);font-size:12px;line-height:1;white-space:nowrap;color:var(--paper-t);text-shadow:0 1px 0 var(--sh)}
+.picks:has(.eztag){margin-top:7px}
+@media (max-width:350px) and (orientation:portrait){.pick .eztag .lg{display:none}.pick .eztag .sm{display:inline}.coach.steps #coachText{font-size:12.500px;letter-spacing:-.03em}}
+@media (orientation:landscape){.lm .ezcard{bottom:auto;top:41px;right:3px}}
+@media (orientation:landscape) and (max-height:430px){.pick .eztag{top:-17px}.pick .eztag .lg{display:none}.pick .eztag .sm{display:inline}.picks:has(.eztag){margin-top:8px}}
+@media (max-width:350px),(max-height:430px){#bigWhere{width:100px;height:92px;border-width:2px;left:7px;top:7px}#bigWhere i{font-size:13px;line-height:16px}}
+@media (max-width:350px) and (orientation:portrait){#big.where #bigView{top:76px;height:calc(100% - 82px)}}
+@media (orientation:landscape) and (max-height:430px){#big.where #bigView{left:84px;width:calc(100% - 90px)}}
+@media (orientation:landscape) and (max-height:350px){#insWhere{width:48px;height:calc(100% - 8px)}#insWhere i{font-size:10px;line-height:11px}#inspect.where #insView{left:52px;top:3px;width:calc(100% - 58px);height:calc(100% - 32px)}#inspect.where #insGo{left:calc(50% + 25px)}.coach.steps #coachText{font-size:12.500px;letter-spacing:-.03em}}
 /* ---------- 내 땅: screens. Everything lives under #world, shapes are cut by the kit (data-k) ---------- */
 #world{position:fixed;inset:0;z-index:20;color:#4a2521;font-family:var(--font-body,'Nanum Gothic','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif);font-weight:700;word-break:keep-all;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;pointer-events:none;
   --ink:#4a2521;--ink-2:#7a4736;--paper-t:#fff1de;--rk:146px;
