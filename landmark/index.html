@@ -32,8 +32,17 @@
 <meta name="twitter:title" content="뚝딱 세계일주">
 <meta name="twitter:description" content="조각을 맞춰 세계의 랜드마크를 뚝딱 세우는 3D 퍼즐">
 <meta name="twitter:image" content="https://ttukttak.world/landmark/og.jpg">
-<link rel="stylesheet" href="fonts/fonts.2d298c1229.css">
-<link rel="stylesheet" href="assets/style.0ce3b5dc19.css">
+<link rel="preload" href="fonts/blackhansans-400.0f1ca09c7f.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/blackhansans-400.8395f9963c.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/blackhansans-400.9262097cc1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/blackhansans-400.92c0b43e9d.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/blackhansans-400.430f663ef1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/blackhansans-400.2c5ca00da8.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/blackhansans-400.3e3a7ab581.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/blackhansans-400.9493df854e.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/blackhansans-400.4bbcdbe190.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.d3c6df497b.css">
+<link rel="stylesheet" href="assets/style.d6878ab9e9.css">
 </head>
 <body>
 <div id="stars-bg" aria-hidden="true"></div>
@@ -63,9 +72,12 @@
 
 <div id="tools" hidden>
   <button class="press" id="backBtn" type="button" data-k="token" data-c="teal" data-s="3" aria-label="저장하고 건물 고르는 화면으로"><u data-i="down"></u></button>
+  <button class="press" id="moreBtn" type="button" data-k="token" data-c="brown" data-s="6" aria-label="더 보기" aria-expanded="false" aria-controls="moreTray"><u data-i="more"></u><span class="dot" id="moreDot" data-k="token" data-c="red" data-s="5" hidden></span></button>
+  <div id="moreTray" role="group" aria-label="더 보기" data-k="pad" data-s="4" hidden>
   <button class="tool press" id="pauseBtn" type="button" data-k="jelly" data-c="brown" data-s="4" aria-label="잠깐 멈춤"><u data-i="pause"></u></button>
   <button class="tool press" id="bookBtn" type="button" data-k="jelly" data-c="olive" data-s="6" aria-label="이야기 읽기"><u data-i="book"></u><span class="dot" id="storyDot" data-k="token" data-c="red" data-s="5" hidden></span></button>
   <button class="tool press" id="soundBtn" type="button" data-k="jelly" data-c="teal" data-s="2"><span id="soundIc"></span></button>
+  </div>
   <button class="tool press" id="hintBtn" type="button" data-k="jelly" data-c="orange" data-s="7"><u data-i="bulb"></u><span class="sign">힌트</span><span class="badge sign" data-k="tag" data-c="red" data-s="5"><span id="hintN">3</span></span></button>
 </div>
 
@@ -189,7 +201,7 @@
       <p>이 게임은 실제 건축물의 관리 기관·소유자와 관계가 없는 비공식 창작물입니다. 게임 속 건축물은 독자적으로 제작한 양식화 모델이며 관련 기관과 제휴 관계가 없습니다.</p>
       <p>저장 데이터는 이 기기의 브라우저에만 보관됩니다.</p>
       
-      <p class="lic">오픈 소스: three.js (<a href="licenses/three-MIT.txt" target="_blank" rel="noopener">MIT</a>), 글꼴 주아 (<a href="licenses/Jua-OFL.txt" target="_blank" rel="noopener">OFL</a>), 나눔고딕 (<a href="licenses/NanumGothic-OFL.txt" target="_blank" rel="noopener">OFL</a>)</p>
+      <p class="lic">오픈 소스: three.js (<a href="licenses/three-MIT.txt" target="_blank" rel="noopener">MIT</a>), 글꼴 검은고딕 (<a href="licenses/BlackHanSans-OFL.txt" target="_blank" rel="noopener">OFL</a>), 나눔고딕 (<a href="licenses/NanumGothic-OFL.txt" target="_blank" rel="noopener">OFL</a>)</p>
     </div>
     <div class="abamb"><span id="abAmbL">배경 움직임</span><button class="pick press" id="abAmb" type="button" role="switch" aria-labelledby="abAmbL" data-k="tag" data-s="5">켜짐</button></div>
     <div class="askrow"><button class="pill press" id="aboutWipe" type="button" data-k="pill" data-c="terra" data-s="6">저장 데이터 지우기</button><button class="pill press" id="aboutClose" type="button" data-k="pill" data-c="olive" data-s="3">닫기</button></div></div>
@@ -199,7 +211,7 @@
 
 <script src="assets/three-r128.9274bbcec8.min.js"></script>
 <script src="assets/host.e9aa855bfc.js"></script>
-<script src="assets/game.c47bd3c6b6.js"></script>
+<script src="assets/game.89a89d4635.js"></script>
 <script src="assets/about.6bdcf37500.js"></script>
 </body>
 </html>
