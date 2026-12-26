@@ -8277,11 +8277,12 @@ function easyCoach() {
 }
 $('coach').addEventListener('click', () => { $('coach').hidden = true; });
 const easyTag = i => i === 0 && isEasy(LM, 0) ? '<span class="eztag" data-k="tag" data-c="red" data-s="5"><span class="lg">더 쉬운 쉬움 · 시험 중</span><span class="sm">새 쉬움</span></span>' : '';
-/* A phone browser hands a tap that lands just beside a button to that button. The big places of this level reach right up to 힌트, so such a tap would spend points and place nothing:
-   what the finger really touched counts here. */
-const STRAY = { on: false, x: 0, y: 0 };
-window.addEventListener('pointerdown', e => { STRAY.on = easyOn() && S.phase === 'play' && e.isPrimary && e.pointerType !== 'mouse' && e.target !== canvas && document.elementFromPoint(e.clientX, e.clientY) === canvas; STRAY.x = e.clientX; STRAY.y = e.clientY; }, true);
-window.addEventListener('click', e => { if (!STRAY.on || !e.isTrusted || !e.detail) return; STRAY.on = false; e.stopImmediatePropagation(); e.preventDefault(); if (easyOn() && S.phase === 'play') tap(STRAY.x, STRAY.y); }, true);
+/* On every landmark and level: a phone browser hands a tap that lands just beside a button to that button, so a tap on a place next to 힌트 would spend points and place nothing.
+   What the finger really touched counts here: over the building it is a tap on the building, by the same rules as any other (short, not moved). */
+const STRAY = { on: false, x: 0, y: 0, t: 0 };
+window.addEventListener('pointerdown', e => { STRAY.on = S.phase === 'play' && e.isPrimary && e.pointerType !== 'mouse' && e.target !== canvas && document.elementFromPoint(e.clientX, e.clientY) === canvas; STRAY.x = e.clientX; STRAY.y = e.clientY; STRAY.t = performance.now(); }, true);
+window.addEventListener('pointerup', e => { if (STRAY.on && e.isPrimary && (performance.now() - STRAY.t >= 450 || Math.hypot(e.clientX - STRAY.x, e.clientY - STRAY.y) > 9)) STRAY.t = -1; }, true);
+window.addEventListener('click', e => { if (!STRAY.on || !e.isTrusted || !e.detail) return; STRAY.on = false; e.stopImmediatePropagation(); e.preventDefault(); if (S.phase === 'play' && STRAY.t >= 0) tap(STRAY.x, STRAY.y); }, true);
 /* ---------- HUD + tray ---------- */
 function remainingGroups() {
   const map = new Map();
