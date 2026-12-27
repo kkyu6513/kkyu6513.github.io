@@ -42,9 +42,10 @@
 <link rel="preload" href="fonts/blackhansans-400.9493df854e.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/blackhansans-400.4bbcdbe190.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="fonts/fonts.d3c6df497b.css">
-<link rel="stylesheet" href="assets/style.d6878ab9e9.css">
+<link rel="stylesheet" href="assets/style.e39b892798.css">
 </head>
 <body>
+<script src="assets/splash.65f4b0a214.js"></script>
 <div id="stars-bg" aria-hidden="true"></div>
 <div class="clouds" aria-hidden="true"></div>
 <canvas id="scene" aria-label="3D 조립 화면. 드래그로 회전, 두 손가락으로 확대"></canvas>
@@ -111,12 +112,13 @@
   <button class="abopen tag" type="button" data-k="tag" data-c="brown" data-s="4">정보</button>
 </section>
 
-<section id="picker" data-k="rack" data-s="6" hidden aria-label="랜드마크 고르기">
-  <div class="tray-tag" data-k="pad" data-s="3"><b>랜드마크</b></div>
-  <div class="parts" id="lmCards" role="radiogroup" aria-label="랜드마크"></div>
-  <button class="lmmore press" id="lmPrev" type="button" data-k="token" data-c="teal" data-s="3" aria-label="앞 랜드마크 보기" hidden><u data-i="down"></u></button>
-  <button class="lmmore press" id="lmNext" type="button" data-k="token" data-c="teal" data-s="5" aria-label="다음 랜드마크 보기" hidden><u data-i="down"></u></button>
+<section id="picker" hidden aria-label="랜드마크 고르기">
+  <div id="lmCards" role="radiogroup" aria-label="랜드마크"></div>
+  <button id="lmAllBtn" type="button" aria-haspopup="dialog" aria-label="전체 랜드마크 보기"><span><i></i><i></i><i></i><i></i></span><b>전체</b></button>
 </section>
+<button class="lmside" id="lmPrev" type="button" aria-label="앞 랜드마크"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10L12.5 16.5"/></svg></button>
+<button class="lmside" id="lmNext" type="button" aria-label="다음 랜드마크"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 3.5L14 10L7.5 16.5"/></svg></button>
+<div id="lmAll" role="dialog" aria-modal="true" aria-labelledby="lmAllT" hidden><div id="lmSheet"><h2><span id="lmAllT">전체 랜드마크</span><small id="lmAllN"></small></h2><div id="lmAllList"></div><button id="lmAllX" type="button" aria-label="닫기"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button></div></div>
 
 <section id="result" class="sheet" hidden>
   <div class="plaque" data-k="title" data-c="red" data-s="9"><h2>완공</h2></div>
@@ -166,6 +168,11 @@
   <div class="askrow"><button class="pill press" id="askNo" type="button" data-k="pill" data-c="olive" data-s="3">그대로 두기</button><button class="pill press" id="askYes" type="button" data-k="pill" data-c="red" data-s="6">처음부터</button></div>
 </div></div></div>
 
+<div id="nextAsk" role="dialog" aria-modal="true" aria-labelledby="nextText" aria-describedby="nextCap" hidden><div class="slab" data-k="slab" data-c="terra" data-s="5"><div class="loadpaper" data-k="paper" data-s="7">
+  <img id="nextPic" alt="" draggable="false"><p id="nextText"></p><div id="nextCap"></div>
+  <div class="askrow"><button class="pill press" id="nextNo" type="button" data-k="pill" data-c="terra" data-s="3">안할래요</button><button class="pill press" id="nextYes" type="button" data-k="pill" data-c="olive" data-s="6">할래요</button></div>
+</div></div></div>
+
 <div id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden><div class="slab" data-k="slab" data-c="terra" data-s="5"><div class="loadpaper" data-k="paper" data-s="7">
   <button class="abopen tag" type="button" data-k="tag" data-c="brown" data-s="4">정보</button><b class="sign" id="pauseTitle">잠깐 멈춤</b>
   <div class="optrow"><span id="qualL">화질</span><div id="qual" role="radiogroup" aria-labelledby="qualL"><button class="pick press" type="button" role="radio" data-v="auto" data-k="tag" data-s="3">자동</button><button class="pick press" type="button" role="radio" data-v="high" data-k="tag" data-s="5">높음</button><button class="pick press" type="button" role="radio" data-v="low" data-k="tag" data-s="7">낮음</button></div></div>
@@ -190,6 +197,7 @@
   <button class="tool press" id="storyClose" type="button" data-k="jelly" data-c="red" data-s="5" aria-label="닫기"><u data-i="x"></u></button>
 </div>
 
+<div id="landBar" hidden><button class="pill press" id="landOn" type="button" data-k="pill" data-c="olive" data-s="4" hidden><u data-i="play"></u><span id="landOnT"></span></button><button class="pill press" id="landPick" type="button" data-k="pill" data-c="orange" data-s="6"><u data-i="hammer"></u><span>건물 고르기</span></button></div>
 <div id="turnTip" data-k="capsule" data-c="brown" data-s="3" role="note" hidden><span>가로로 돌리면 더 넓어요</span><button type="button" id="turnTipClose" aria-label="안내 닫기"><u data-i="x"></u></button></div>
 
 <div id="fail" hidden>3D 화면을 불러오지 못했습니다.<br>네트워크 연결을 확인한 뒤 페이지를 다시 열어 주세요.</div>
@@ -210,8 +218,8 @@
 </div></div></div>
 
 <script src="assets/three-r128.9274bbcec8.min.js"></script>
-<script src="assets/host.e9aa855bfc.js"></script>
-<script src="assets/game.89a89d4635.js"></script>
+<script src="assets/host.f02898424f.js"></script>
+<script src="assets/game.24741c44fb.js"></script>
 <script src="assets/about.6bdcf37500.js"></script>
 </body>
 </html>
