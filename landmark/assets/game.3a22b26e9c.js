@@ -10699,21 +10699,21 @@ const LOOK_WORDS = { sagrada: ['색유리와 붉은 지붕이 생겨요', '물�
 const lookLine = l => l === 2 ? '가로등까지 켜져요' : LEVELS[l].name + '은 이런 모습';
 
 /* ---- after a clear: would you like the next level? Asked once for each clear, never when the clear screen comes back by itself ---- */
-const nextAsk = { t: 0, lvl: 0, back: null };
-function askNextSoon() { clearTimeout(nextAsk.t); const l = S.lvl, id = LM.id; if (l >= MASTER_LVL) return; nextAsk.t = setTimeout(() => askNext(id, l), reduceMotion ? 1500 : 3400); }
+const nextAsk = { t: 0, lvl: 0, back: null, at: 0 }, nextEarly = () => performance.now() - nextAsk.at < 350;      // a tap meant for the clear screen must not answer the question
+function askNextSoon() { clearTimeout(nextAsk.t); const l = S.lvl, id = LM.id; if (l >= MASTER_LVL) return; new Image().src = NEXT_PICS[id][l]; nextAsk.t = setTimeout(() => askNext(id, l), 1200); }
 function askNext(id, l) {
   if (S.phase !== 'done' || LM.id !== id || S.lvl !== l) return;
-  if (!$('story').hidden || SHOW.job || document.hidden) { nextAsk.t = setTimeout(() => askNext(id, l), 500); return; }      // reading, or the building is still changing
+  if (!$('story').hidden || document.hidden) { nextAsk.t = setTimeout(() => askNext(id, l), 400); return; }      // reading. The building may go on changing behind the question
   const n = nextAsk.lvl = l + 1, kept = n === MASTER_LVL ? masters[id] : plays[id] && plays[id].lvl === n;
   $('nextPic').src = NEXT_PICS[id][l]; $('nextPic').alt = LM.displayName + ', ' + LEVELS[n].name + '으로 지은 모습';
   $('nextText').textContent = n === 2 ? '다음 난이도에 도전해 보세요. 이번에는 가로등이 켜져요.' : '다음 난이도에 도전해 보세요. 건물이 더 멋있게 완성됩니다.';
   $('nextCap').textContent = kept ? LEVELS[n].name + ': 하던 공사를 이어서 지어요' : n === 2 ? '어려움: 보통의 모습에 가로등' : LEVELS[n].name + ': ' + LOOK_WORDS[id][n === 1 ? 0 : 1];
-  nextAsk.back = document.activeElement; $('nextAsk').hidden = false; dressIn($('nextAsk')); $('nextYes').focus({ preventScroll: true });
+  nextAsk.back = document.activeElement; $('nextAsk').hidden = false; dressIn($('nextAsk')); nextAsk.at = performance.now(); $('nextYes').focus({ preventScroll: true });
 }
 function closeNext() { clearTimeout(nextAsk.t); if ($('nextAsk').hidden) return; $('nextAsk').hidden = true; if (nextAsk.back && nextAsk.back.isConnected) nextAsk.back.focus({ preventScroll: true }); }
-$('nextNo').addEventListener('click', closeNext);
-$('nextAsk').addEventListener('click', e => { if (e.target === $('nextAsk')) closeNext(); });
-$('nextYes').addEventListener('click', () => { closeNext(); if (S.phase !== 'done') return; S.lvl = nextAsk.lvl; renderPicks(); goStart(); });
+$('nextNo').addEventListener('click', () => { if (!nextEarly()) closeNext(); });
+$('nextAsk').addEventListener('click', e => { if (e.target === $('nextAsk') && !nextEarly()) closeNext(); });
+$('nextYes').addEventListener('click', () => { if (nextEarly()) return; closeNext(); if (S.phase !== 'done') return; S.lvl = nextAsk.lvl; renderPicks(); goStart(); });
 document.addEventListener('keydown', e => { if ($('nextAsk').hidden) return; if (e.key === 'Escape') closeNext(); else if (e.key === 'Tab') { e.preventDefault(); $(document.activeElement === $('nextYes') ? 'nextNo' : 'nextYes').focus(); } });
 
 /* ---- the opening picture stands in front until the first screen can be shown. A game that comes back by itself needs no tap ---- */

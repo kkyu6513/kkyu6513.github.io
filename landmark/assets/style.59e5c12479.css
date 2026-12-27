@@ -842,8 +842,10 @@ body.nogl{--gbg:#e3eff7f5;--gab:#f4f9fcfa}body.gln.nogl{--gbg:#3f5084f5;--gab:#4
 #nextPic{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:11px 9px 12px 10px;box-shadow:inset 0 0 0 2px #c08a5c}
 #nextAsk p{margin:0;font-size:16px;line-height:1.5;font-weight:700;color:var(--ink);text-align:center;text-wrap:balance;word-break:keep-all}
 #nextCap{font:700 15px/1.35 var(--font-body);-webkit-text-stroke:0;color:#a33126;text-align:center;word-break:keep-all}
-@media (orientation:landscape){#nextAsk .slab{width:min(560px,calc(100% - 32px))}#nextAsk .loadpaper{display:grid;grid-template-columns:46% 1fr;align-content:center;gap:8px 14px}#nextPic{grid-row:1/4;height:100%;aspect-ratio:auto;min-height:150px;max-height:230px}#nextAsk .askrow{margin:0}}
-#nextAsk .askrow{display:flex;gap:10px;margin-right:34px}#nextAsk .askrow .pill{flex:1 1 0;height:52px;font-size:19px;padding:0 8px 3px}
+@media (orientation:landscape){#nextAsk .slab{width:min(560px,calc(100% - 32px))}#nextAsk .loadpaper{display:grid;grid-template-columns:46% 1fr;align-content:center;gap:8px 14px}#nextPic{grid-row:1/4;height:100%;aspect-ratio:auto;min-height:150px;max-height:230px}}
+/* the pair stands in the middle: the same room at both sides, enough to stay clear of the turned corner of the paper */
+#nextAsk .askrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:0;padding:0 24px}#nextAsk .askrow .pill{width:100%;min-width:0;height:52px;font-size:19px;padding:0 4px 3px}
+@media (max-width:350px){#nextAsk .askrow{gap:8px;padding:0 20px}#nextAsk .askrow .pill{font-size:18px;padding:0 2px 3px}}
 /* ---- on my land: two plain ways on ---- */
 #landBar{position:fixed;z-index:21;left:50%;bottom:calc(16px + var(--safe-b));translate:-50% 0;display:none;gap:10px;align-items:stretch;justify-content:center;width:max-content;max-width:calc(100vw - 20px)}
 #world[data-mode=view]:not(.photo)~#landBar:not([hidden]){display:flex}
