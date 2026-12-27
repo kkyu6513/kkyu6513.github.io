@@ -5055,7 +5055,7 @@ function easyBuild(lm) {
 /* written by easy_check.js --write: n = pieces of the old 쉬움, need[new piece] = old pieces it is made of, of[old stage] = the new stage that finishes it */
 const EASY_OLD = {sagrada:{n:108,need:[[0,3],[1,2],[4,5,6,7],[8,9,10,13],[11],[12],[20],[21],[22,23,24],[14,15],[16,17],[19],[18],[25,26,70,82],[27,28,71,83],[29,30,33,72,73],[31,74],[32,74],[34,35,36,37,75],[38],[39],[40,47,86],[41,42,84],[43,44,84],[45,85],[46,85],[49,50,51,77,88],[48,76,87,94],[52,53,78,89,90],[54],[57],[60],[55],[58],[61],[56,91],[59,92],[62,93],[63,79,95],[64,79,95],[65,79,95],[66,79,95],[67,80,96,97],[68],[69,81,98],[100,101],[99,102],[103],[104],[105],[106],[107]],of:[0,0,1,2,3,4,5,6,6,6,7]},paris_gothic:{n:82,need:[[1,2],[0,3],[4,5,6],[7,8],[9],[16,15],[14],[10,11],[13,12],[17,18],[19],[20],[21],[27,28],[29,30],[25,61,70],[26,61,70],[22,23,24,64],[31,71],[32,71],[35,73],[34,73],[33,72],[36],[37],[38,39],[40],[41],[42,43,44,74],[45],[46,60],[47,60],[48,60],[49,69],[50,51,52,53,65,66],[62],[63],[54],[55],[58,59,76],[56,67,75],[57,68,75],[77],[78],[80],[81,79],[81,79]],of:[0,1,2,3,4,5,6,6,6,6,7]},seoul_gate:{n:81,need:[[0],[1],[2],[3,5],[4,6],[7],[8],[9,58],[10],[11],[12,13,14,59],[19,26,60,62,67],[20,27,61,63,68],[15],[17],[16],[18],[30,69,34],[31,70,34],[32],[33],[40],[41],[42],[43],[48,49,50,51,52],[21],[22],[23,28,64,71,73],[24,29,65,72],[25,66],[35,74,39],[36,75,39],[37],[38],[44],[45],[46],[47],[53,54,55,56,57],[76],[77],[78],[79],[80]],of:[0,1,2,5,5,6,7,7,5,6,8]},beijing_temple:{n:108,need:[[0],[1],[3,2,4,5,6,7],[8,9,13,14,12,17],[10,11,15,16,12,17],[18,19,20],[21],[22],[23],[24],[25,26,29,31],[27,28,30,32],[33,34,35,36,41,37,38,39,40],[42],[43],[44],[45],[48],[49],[46,102],[47,102],[50,59,54,63],[51,60,54,63],[52,61,54,63],[53,62,54,63],[55,58,66],[56,64],[57,65],[67,71,103],[68,71,103],[69,71,103],[70,71,103],[72,74,104],[73,74,104],[75,76,77,78,106],[79,83,84],[80,83],[81,83,84],[82,84],[85,86,89],[87,88,89],[90,91,92],[107],[98],[99],[93,100,101],[94,100],[95,100,101],[96,101],[97,105]],of:[0,1,2,3,3,4,4,5,6,7,7]},london_bridge:{n:92,need:[[0,1,2],[3],[4],[5],[6],[7,9],[8,10],[13,49],[14,50],[11],[12],[15,17],[16,18],[19,21],[20,22],[23],[24],[25,63],[26,64],[27],[28],[29,31],[30,32],[51,53,55,39,75,77,85],[52,54,56,40,78,76,86],[41,45,88],[43,47,88],[44,48,89],[42,46,89],[33,36,37,90],[35,34,38,91],[59,83,79,80],[60,84,79,80],[57],[58],[61],[62],[65,67],[66,68],[69,71],[70,72],[81],[82],[87,73],[87,74]],of:[0,1,2,3,4,4,4,5,6,7,7]},himeji_castle:{n:102,need:[[0,1],[2],[3,4],[5],[6,7],[8,9],[10,12,11],[13,14],[15,16],[17,18],[19,20,21],[22,23,25,26],[24],[27],[28],[29,30],[31,32],[33],[34,35],[36],[37],[38],[39],[40,41],[42,43],[44,45],[46,47],[48,49],[50,51],[52,53],[54,55,92],[56,57,58,59],[60,61],[64,63,62,65,66,93,94],[67,73,74,86],[68,75,77,87,76],[69,78,79,88,76],[70,80,81,89,76],[71,82,83,90,76],[72,84,85,91,76],[95,97],[95,97],[96,98],[100,99],[101,99]],of:[0,1,2,2,3,4,5,6,6,6,5,7]},washington_capitol:{n:106,need:[[0,1],[2,3,4],[8,9,10,5],[11,6],[12,7],[13],[14,20,84,89],[15,21,85,90],[16,83],[17,86],[18,87],[19,88],[22,23],[24,25],[26,27],[28,29],[30],[31],[32],[33,40,43],[36,41,44],[37,42,45],[34,38],[35,39],[46,47,48],[49,50,91,92],[51,52,91,92,93],[53,54],[55,56],[57,58,59,60,61,62,94,95],[63,64,67],[65,66,67],[68,69],[70],[71],[72],[73],[74,77],[75,77,78],[76,77,78],[79,80,81,82],[96,97,98,103],[96,97,98,103],[99],[100],[101],[102,104,105]],of:[0,0,1,2,3,3,4,4,5,6,6,4,7]}};
 /* =========================================================
-   Three finished looks for each landmark: 1 = 쉬움, 2 = 보통 or 어려움 (어려움 adds lamp-posts), 3 = 장인.
+   Three finished looks for each landmark: 1 = 쉬움, 2 = 보통 (with lamp-posts), 3 = 장인.
    Data and small builders only; looks3d.js bakes and draws them. Needs nothing but Math. Global: LOOKSET.
    Heights and lengths are the landmarks' own units, y = 0 is the ground the building stands on.
    ========================================================= */
@@ -5158,7 +5158,7 @@ const LOOKS = {
 };
 
 /* ---------- which look is shown ---------- */
-/* clears: [쉬움, 보통, 어려움, 장인]. The highest level cleared decides; a building that stands without any record of a level shows look 1 */
+/* clears by level id: 쉬움, 보통, the retired 어려움, 장인. The highest level cleared decides; a building that stands without any record of a level shows look 1 */
 const lookOf = c => c && c[3] ? 3 : c && (c[1] || c[2]) ? 2 : 1, lampsOf = c => lookOf(c) === 2 && !!c[2];
 const LEVEL_OF = [0, 0, 1, 3];                      // the level that first unlocks look 1, 2, 3
 
@@ -5394,8 +5394,8 @@ function* make(lm, look, lamps, fine) {
 return { make, TIME };
 })();
 
-/* the finished look of 보통, 어려움, 장인, 400 x 250. Made by pics.js; do not edit */
-const NEXT_PICS = {"sagrada":["assets/look-sagrada-2.e04fc51b43.webp","assets/look-sagrada-3.3e54c9fbe0.webp","assets/look-sagrada-4.09758a4269.webp"],"paris_gothic":["assets/look-paris_gothic-2.84da9f7579.webp","assets/look-paris_gothic-3.3bc5f2d8f2.webp","assets/look-paris_gothic-4.31c730e4c6.webp"],"seoul_gate":["assets/look-seoul_gate-2.d6f71277fc.webp","assets/look-seoul_gate-3.9c004846d7.webp","assets/look-seoul_gate-4.fe166573cf.webp"],"beijing_temple":["assets/look-beijing_temple-2.6455593797.webp","assets/look-beijing_temple-3.eb781d0598.webp","assets/look-beijing_temple-4.0ee91d7a66.webp"],"london_bridge":["assets/look-london_bridge-2.39e93daf21.webp","assets/look-london_bridge-3.ebb2df3888.webp","assets/look-london_bridge-4.86ca5d3e9d.webp"],"himeji_castle":["assets/look-himeji_castle-2.89ea8ec0c4.webp","assets/look-himeji_castle-3.e7255a36ad.webp","assets/look-himeji_castle-4.bb4b0a1761.webp"],"washington_capitol":["assets/look-washington_capitol-2.da881de15d.webp","assets/look-washington_capitol-3.b180c10746.webp","assets/look-washington_capitol-4.48fa91f0e3.webp"]};/* =========================================================
+/* the finished look of 보통 (with its lamp posts) and 장인, 400 x 250. Made by pics.js; do not edit */
+const NEXT_PICS = {"sagrada":["assets/look-sagrada-2.3e54c9fbe0.webp","assets/look-sagrada-3.09758a4269.webp"],"paris_gothic":["assets/look-paris_gothic-2.3bc5f2d8f2.webp","assets/look-paris_gothic-3.31c730e4c6.webp"],"seoul_gate":["assets/look-seoul_gate-2.9c004846d7.webp","assets/look-seoul_gate-3.fe166573cf.webp"],"beijing_temple":["assets/look-beijing_temple-2.eb781d0598.webp","assets/look-beijing_temple-3.0ee91d7a66.webp"],"london_bridge":["assets/look-london_bridge-2.ebb2df3888.webp","assets/look-london_bridge-3.86ca5d3e9d.webp"],"himeji_castle":["assets/look-himeji_castle-2.e7255a36ad.webp","assets/look-himeji_castle-3.bb4b0a1761.webp"],"washington_capitol":["assets/look-washington_capitol-2.b180c10746.webp","assets/look-washington_capitol-3.48fa91f0e3.webp"]};/* =========================================================
    장인 (master builder): the fourth difficulty. Needs only the global THREE (r128).
    A landmark's own build() hands over its finished elements through a small hook (see master_build.js); a plan
    (master_gate.js, master_sagrada.js, master_paris.js) cuts them into site-sized parts, adds the temporary works
@@ -7201,14 +7201,32 @@ const variant = (baked, alone) => {
 };
 const bakedMat = variant(true), instMat = [variant(false), variant(true)];
 const instGroup = new THREE.Group(); world.add(instGroup);
+/* ---------- 보통, between the two cuts it replaces: each stage is cut either as 보통 was or as 어려움 was, so every piece is one that has been played before.
+   MID[id]: the stages that take the finer cut. Chosen so that the count lands midway, no small finicky cut comes in, and no stage grows past the longest one 어려움 had.
+   The old cut stays for games that were begun on it (S.old), 어려움 for games that wait; neither can be begun any more ---------- */
+const MID_LIFT = [0.5, 1.35];      // how much the open places are lightened by day, and how much fuller they are drawn
+const HARD_LVL = 2, PICK_LVLS = [0, 1, 3];
+const MID = { sagrada: [1, 2, 3, 7, 8, 9], paris_gothic: [0, 1, 3, 4, 5], seoul_gate: [0, 1, 3, 6, 8, 9], beijing_temple: [0, 1, 2, 3, 7, 8, 9], london_bridge: [1, 3, 4, 7, 9, 10], himeji_castle: [1, 3, 4, 6, 11], washington_capitol: [1, 2, 3, 4, 6, 12] };
+const MID_N = { sagrada: 255, paris_gothic: 185, seoul_gate: 183, beijing_temple: 246, london_bridge: 234, himeji_castle: 257, washington_capitol: 256 };
+for (const lm of LANDMARKS) { lm.COUNTS = lm.COUNTS.map(c => { const d = [...c]; d.old = c.old; return d; }); lm.oldMid = lm.COUNTS[1][1]; lm.COUNTS[1][1] = MID_N[lm.id]; }
+const oldMid = () => S.lvl === 1 && !!S.old, lvlKey = () => LM.id + S.lvl + (oldMid() ? 'o' : '');
+/* a kept 보통 without the mark is from before: its own count tells it apart from anything damaged */
+const isOldMid = s => !!s && s.lvl === 1 && s.k !== 2, countOf = (s, l) => isOldMid(s) ? l.oldMid : l.COUNTS[S.ord][s.lvl];
+function midBuild(lm, order) {
+  const fine = new Set(MID[lm.id]), A = lm.build(1, order), B = lm.build(HARD_LVL, order), P = [];
+  lm.ORDERS[order].stages.forEach((_, i) => { for (const p of fine.has(i) ? B : A) if (p.stage === i) P.push(p); });
+  const used = new Set(P.map(p => p.geo)), gone = new Set(); for (const p of A.concat(B)) if (!used.has(p.geo)) gone.add(p.geo); gone.forEach(g => g.dispose());
+  P.forEach((p, i) => { p.id = i; }); return P;
+}
+
 let loaded = '', STAGE_TOP = [];
-const loadKey = (level, order) => LM.id + '.' + level + '.' + order;
+const loadKey = (level, order) => LM.id + '.' + level + (level === 1 && S.old ? 'o' : '') + '.' + order;
 /* cut the model for a difficulty and an order; repeats of one shape are drawn as instances once they have landed */
 function loadModel(level, order) {
   if (loaded === loadKey(level, order)) return;
   dropShow(); loaded = loadKey(level, order); unloadModel();
   if (level === MASTER_LVL) { loadMaster(); clearOcc(); return; }
-  { const ez = isEasy(LM, level); STAGES = ez ? easyPlan(LM) : LM.ORDERS[order].stages; PIECES = ez ? easyBuild(LM) : LM.build(level, order); }
+  { const ez = isEasy(LM, level); STAGES = ez ? easyPlan(LM) : LM.ORDERS[order].stages; PIECES = ez ? easyBuild(LM) : level === 1 && !S.old ? midBuild(LM, order) : LM.build(level, order); }
   BY_STAGE = STAGES.map((s, i) => PIECES.filter(p => p.stage === i));
   let top = 0; STAGE_TOP = BY_STAGE.map(ps => { for (const p of ps) if (p.top > top) top = p.top; return top; });
   makeMeshes(order === 1, level); sizeOcc();
@@ -7276,8 +7294,8 @@ let confLife = 0;
    3. Game state
    ========================================================= */
 const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const S = { phase: 'intro', pal: 0, placed: [], miss: 0, combo: 0, maxCombo: 0, score: 0, hints: 3, elapsed: 0, muted: false, lvl: 0, ord: 1 };      // ord 1 = 시공 순서, the only order in play
-const bestKey = () => isEasy(LM, S.lvl) ? LM.id + '.best.l0.o1e' : LM !== SAGRADA ? LM.id + '.best.l' + S.lvl + '.o' + S.ord : 'sagradafamilia.best.l' + S.lvl + '.o' + S.ord;
+const S = { phase: 'intro', pal: 0, placed: [], miss: 0, combo: 0, maxCombo: 0, score: 0, hints: 3, elapsed: 0, muted: false, lvl: 0, ord: 1, old: false };      // ord 1 = 시공 순서, the only order in play
+const bestKey = () => isEasy(LM, S.lvl) ? LM.id + '.best.l0.o1e' : S.lvl === 1 && !S.old ? LM.id + '.best.l1.o1m' : LM !== SAGRADA ? LM.id + '.best.l' + S.lvl + '.o' + S.ord : 'sagradafamilia.best.l' + S.lvl + '.o' + S.ord;
 let placedSet = new Set();
 let stage = 0;
 let sel = null;                       // selected piece key
@@ -8286,7 +8304,7 @@ const idNone = new THREE.BufferGeometry();
 const PLAY_KEY = 'landmark.play.v1.', PLAY_AT = 'landmark.play.at', plays = {};
 let playAt = 0;                       // when any slot was last written or cleared here: an older snapshot of the page never brings a finished game back
 function goodPlay(s, l) {
-  if (!s || s.v !== 1 || !(+s.at > 0) || !Number.isInteger(s.lvl) || s.lvl < 0 || s.lvl >= MASTER_LVL || s.ord !== S.ord || s.c !== l.COUNTS[S.ord][s.lvl] || !Number.isInteger(s.n) || oldEasy(s, l)) return false;
+  if (!s || s.v !== 1 || !(+s.at > 0) || !Number.isInteger(s.lvl) || s.lvl < 0 || s.lvl >= MASTER_LVL || s.ord !== S.ord || s.c !== countOf(s, l) || !Number.isInteger(s.n) || oldEasy(s, l)) return false;
   return Array.isArray(s.placed) && s.placed.length > 0 && s.placed.length < s.c && new Set(s.placed).size === s.placed.length && s.placed.every(i => Number.isInteger(i) && i >= 0 && i < s.c);
 }
 function stampPlay(at) { playAt = at; store(PLAY_AT, String(at)); }
@@ -8303,7 +8321,7 @@ function readPlays(more, at) {
 }
 function savePlay() {
   if (MG || S.phase !== 'play' || !S.placed.length || S.placed.length >= PIECES.length) return;
-  const s = plays[LM.id] = { v: 1, at: Date.now(), lvl: S.lvl, ord: S.ord, n: STAGES.length, c: PIECES.length, placed: [...S.placed], sel, elapsed: Math.round(S.elapsed * 10) / 10 }; if (isEasy(LM, S.lvl)) s.e = 1;
+  const s = plays[LM.id] = { v: 1, at: Date.now(), lvl: S.lvl, ord: S.ord, n: STAGES.length, c: PIECES.length, placed: [...S.placed], sel, elapsed: Math.round(S.elapsed * 10) / 10 }; if (isEasy(LM, S.lvl)) s.e = 1; if (S.lvl === 1 && !S.old) s.k = 2;
   for (const k of ['miss', 'combo', 'maxCombo', 'score', 'hints']) s[k] = S[k]; putPurse(s);
   store(PLAY_KEY + LM.id, JSON.stringify(s)); stampPlay(s.at);
 }
@@ -8313,10 +8331,10 @@ const recentPlay = () => LANDMARKS.filter(l => plays[l.id]).sort((a, b) => plays
 /* what is waiting on a landmark, the latest first: { lvl, at, text } */
 const savesOf = id => [plays[id] && { lvl: plays[id].lvl, at: plays[id].at, text: plays[id].placed.length + '/' + plays[id].c }, masters[id] && { lvl: MASTER_LVL, at: +masters[id].at || 0, text: (masters[id].stage + 1) + '/' + masters[id].n + ' 단계' }].filter(Boolean).sort((a, b) => b.at - a.at);
 const recentSave = () => LANDMARKS.filter(l => savesOf(l.id).length).sort((a, b) => savesOf(b.id)[0].at - savesOf(a.id)[0].at)[0] || null;
-function savedLvl(l) { const v = savesOf(l.id); if (v.length && !v.some(s => s.lvl === S.lvl)) S.lvl = v[0].lvl; }
+function savedLvl(l) { const v = savesOf(l.id); if (v.length && !v.some(s => s.lvl === S.lvl)) S.lvl = v[0].lvl; if (S.lvl === HARD_LVL) S.lvl = 1; }
 /* put a kept game back on the table; false if it does not fit this build */
 function loadPlay(s) {
-  S.lvl = s.lvl;
+  S.lvl = s.lvl; S.old = isOldMid(s);
   if (loaded !== loadKey(S.lvl, S.ord)) { loadModel(S.lvl, S.ord); applyPalette(); }
   if (s.n !== STAGES.length || s.c !== PIECES.length) { clearPlay(LM.id); return false; }
   S.placed = s.placed.slice();
@@ -8513,9 +8531,9 @@ PARIS_GOTHIC.LOOK = [[/^창 트레이서리/, 4.71, 1.4, true], [/^납선과/, 5
 SEOUL_GATE.LOOK = [[/^창호·/, 1.96, 1.4], [/^단청과 현판/, 1.96, 1.4]];
 /* ---------- points: every right place earns, a hint costs. One purse per game, saved with it. All the numbers are here ----------
    The prices let a game without a slip buy about 6 / 5 / 4 / 12 hints in all (쉬움, 보통, 어려움, 장인; one more or less from landmark to landmark), the one it starts with included ---------- */
-const POINTS = { place: 10, streak: 2, streakMax: 10, stage: 30, clean: 30, hint: [450, 900, 1700, 1800], more: 1.5, round: 5 };
+const POINTS = { place: 10, streak: 2, streakMax: 10, stage: 30, clean: 30, hint: [450, 1150, 1700, 1800], oldMid: 900, more: 1.5, round: 5 };
 const PURSE = ['pts', 'earned', 'used', 'sMiss', 'sHint'];      // in the purse, earned in all, hints used, and this stage's slips and hints
-const basePrice = () => isEasy(LM, S.lvl) ? EASY[LM.id].price : POINTS.hint[S.lvl], hintPrice = () => Math.round(basePrice() * Math.pow(isEasy(LM, S.lvl) ? 1 : POINTS.more, S.sHint) / POINTS.round) * POINTS.round;
+const basePrice = () => isEasy(LM, S.lvl) ? EASY[LM.id].price : oldMid() ? POINTS.oldMid : POINTS.hint[S.lvl], hintPrice = () => Math.round(basePrice() * Math.pow(isEasy(LM, S.lvl) ? 1 : POINTS.more, S.sHint) / POINTS.round) * POINTS.round;
 const newPurse = () => { S.pts = basePrice() * (isEasy(LM, S.lvl) ? EASY[LM.id].hints : 1); S.earned = S.used = S.sMiss = S.sHint = 0; };
 /* a kept game; one from before the points brings its hints along at the plain price */
 function readPurse(s) { for (const k of PURSE) S[k] = Math.max(0, Math.round(+s[k]) || 0); if (typeof s.pts !== 'number') S.pts = Math.max(0, +s.hints || 0) * basePrice(); }
@@ -8677,7 +8695,7 @@ function easyGhost(g, now, breathe) {
 /* ---- "어디쯤": the finished building as one flat shape, drawn once, with the part where the kind in hand belongs softly lit ---- */
 const REG = { id: '', cv: null, cam: new THREE.PerspectiveCamera(14, 4 / 3, 10, 3000), box: null, ms: 0 }, REG_W = 400, REG_H = 300;
 function regionBase() {
-  const id = LM.id + S.lvl; if (REG.id === id) return REG; const t0 = performance.now(), H = LM.MODEL_H, d = Math.max(H * 1.1, 116, LM.wide || 0) / 0.246, c = REG.cam;
+  const id = lvlKey(); if (REG.id === id) return REG; const t0 = performance.now(), H = LM.MODEL_H, d = Math.max(H * 1.1, 116, LM.wide || 0) / 0.246, c = REG.cam;
   c.position.set(d * 0.95 * Math.cos(LM.view), H * 0.42 + d * 0.3, d * 0.95 * Math.sin(LM.view)); c.lookAt(0, H * 0.42, 0); c.updateMatrixWorld();
   const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying float k; void main() { vec3 n = mat3(modelMatrix) * normal; k = 0.86 + 0.1 * n.y + 0.06 * n.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float k; void main() { gl_FragColor = vec4(vec3(0.60, 0.50, 0.42) * k, 1.0); }' });
   const sc = new THREE.Scene(); for (const p of PIECES) { const m = new THREE.Mesh(p.geo, mat); m.position.set(p.ox, p.oy, p.oz); m.rotation.y = p.ry; m.frustumCulled = false; sc.add(m); }
@@ -8865,6 +8883,7 @@ function setPhase(p) { if (p !== 'intro') closeAll(true); if (p !== 'done') { cl
   requestAnimationFrame(fit);
 }
 function toIntro() {
+  S.old = false; if (S.lvl === HARD_LVL) S.lvl = 1;
   sel = null; closeNext();
   introShow();
   renderLandmarks(); renderPicks();
@@ -8872,7 +8891,7 @@ function toIntro() {
   aim(LM.view, 1.26);
 }
 function startGame(ready) {
-  wake();
+  wake(); S.old = false; if (S.lvl === HARD_LVL) S.lvl = 1;
   if (S.lvl === MASTER_LVL && ready !== true) { startMaster(null); return; }      // cutting the plan takes a moment: behind a sheet
   if (S.lvl !== MASTER_LVL) clearPlay(LM.id);      // asked first, or nothing there
   S.placed = []; placedSet = new Set();
@@ -8992,16 +9011,16 @@ function burst() {
 }
 /* difficulty: the chosen tag is coloured and gets a check token */
 function renderPicks() {
-  $('levels').innerHTML = LEVELS.map((l, i) => '<button class="pick press" type="button" role="radio" data-v="' + i + '" aria-checked="' + (i === S.lvl) + '" data-k="tag" data-c="' + (i === S.lvl ? ['olive', 'teal', 'red', 'indigo'][i] : 'paper') + '" data-s="' + (i + 2) + '"><b>' + l.name + '</b><small>' + (i === MASTER_LVL ? ico('helmet') : ico('hammer', i > 1 ? 'many' : '').repeat(i + 1)) + (i === MASTER_LVL ? MASTER_COUNT[LM.id][0] : LM.COUNTS[S.ord][i]) + '개</small>' + easyTag(i) + '</button>').join('');
+  $('levels').innerHTML = PICK_LVLS.map(i => [LEVELS[i], i]).map(([l, i]) => '<button class="pick press" type="button" role="radio" data-v="' + i + '" aria-checked="' + (i === S.lvl) + '" data-k="tag" data-c="' + (i === S.lvl ? ['olive', 'teal', 'red', 'indigo'][i] : 'paper') + '" data-s="' + (i + 2) + '"><b>' + l.name + '</b><small>' + (i === MASTER_LVL ? ico('helmet') : ico('hammer').repeat(i + 1)) + (i === MASTER_LVL ? MASTER_COUNT[LM.id][0] : LM.COUNTS[S.ord][i]) + '개</small>' + easyTag(i) + '</button>').join('');
   dressIn($('levels'));
-  const best = store(bestKey());
-  $('best').textContent = best ? fmt(+best) : '';
-  $('best').parentNode.hidden = !best;
+  const best = store(bestKey()), was = !best && S.lvl === 1 && store((LM === SAGRADA ? 'sagradafamilia' : LM.id) + '.best.l1.o' + S.ord);      // the time on the old 보통 stays in sight until there is one on the new
+  $('best').textContent = best ? fmt(+best) : was ? '예전 ' + fmt(+was) : '';
+  $('best').parentNode.hidden = !best && !was; $('best').parentNode.setAttribute('aria-label', was ? '예전 보통의 최고 기록' : '최고 기록');
   renderSaved();
 }
 $('levels').addEventListener('click', e => {
   const b = e.target.closest('.pick'); if (!b) return;
-  S.lvl = +b.dataset.v; renderPicks(); wantShow(LM, S.lvl); $('levels').children[S.lvl].focus({ preventScroll: true });
+  S.lvl = +b.dataset.v; renderPicks(); wantShow(LM, S.lvl); $('levels').querySelector('[aria-checked="true"]').focus({ preventScroll: true });
   wake(); tone(560 + 60 * S.lvl, 0.06, 'triangle', 0.08);
 });
 /* landmarks: one paper card each, on the same rack that holds the pieces while playing */
@@ -9031,9 +9050,9 @@ const underEaves = () => S.phase === 'play' && paintStage(), maxPhi = () => unde
 const lookOf = () => S.phase === 'play' && !(!MG && isEasy(LM, S.lvl)) && LM.LOOK && STAGES[stage] ? LM.LOOK.find(l => l[0].test(STAGES[stage].name)) : null;
 function fit() {
   if (cam.phi > maxPhi()) aim(null, 1.4);
-  const low = underEaves() ? LM.id + S.lvl + '.' + stage : '';
+  const low = underEaves() ? lvlKey() + '.' + stage : '';
   if (low !== fit.low) { fit.low = low; if (low && cam.phi < 1.5) aim(null, 1.5); }      // such a stage opens with a look at the walls, not at the roof
-  const lk = lookOf(), lid = lk ? LM.id + S.lvl + '.' + stage : ''; if (lid !== fit.look) { fit.look = lid; if (lk) { const t = lk[1] - cam.theta; const hf = lk[3] ? Math.PI * 2 : Math.PI; aim(cam.theta + t - hf * Math.round(t / hf), lk[2]); } }
+  const lk = lookOf(), lid = lk ? lvlKey() + '.' + stage : ''; if (lid !== fit.look) { fit.look = lid; if (lk) { const t = lk[1] - cam.theta; const hf = lk[3] ? Math.PI * 2 : Math.PI; aim(cam.theta + t - hf * Math.round(t / hf), lk[2]); } }
   if (S.phase === 'land') return;
   const viewTop = S.phase === 'play' ? Math.min(LM.MODEL_H, Math.max(34, STAGE_TOP[stage] + 6)) : LM.MODEL_H;
   const head = S.phase === 'play' ? LM.head || 0 : 0;                 // clearance under the HUD for wide, low models
@@ -9227,8 +9246,8 @@ function loop(now) {
   for (const g of ghosts) {
     /* every open slot looks the same whatever is in hand; only a hint singles one out */
     const on = g === hint.g, k = !on ? 0 : reduceMotion ? 0.8 : 0.5 + 0.5 * Math.sin(now / 140);
-    g.material.opacity = on ? 0.62 + 0.2 * k : S.lvl === 2 ? breathe * 1.4 : breathe; if (S.lvl === 2 && !MG && !easyOn() && !(g.userData.red > now)) g.material.color.lerpColors(PLASTER[0], PLASTER[1], on ? 0 : THREE.MathUtils.smoothstep(sky.night, 0.3, 0.44));      // plain plaster silhouettes need a little more body
-    g.material.emissive.setRGB(k * 0.42 + (on ? 0.1 : 0), k * 0.3 + (on ? 0.07 : 0), 0);
+    const mid = S.lvl === 1 && !S.old && !MG; g.material.opacity = on ? 0.62 + 0.2 * k : S.lvl === 2 ? breathe * 1.4 : mid ? breathe * MID_LIFT[1] : breathe; if (S.lvl === 2 && !MG && !easyOn() && !(g.userData.red > now)) g.material.color.lerpColors(PLASTER[0], PLASTER[1], on ? 0 : THREE.MathUtils.smoothstep(sky.night, 0.3, 0.44));      // plain plaster silhouettes need a little more body
+    g.material.emissive.setRGB(k * 0.42 + (on ? 0.1 : 0), k * 0.3 + (on ? 0.07 : 0), 0); if (mid && !(g.userData.red > now)) { const dark = on ? 0 : THREE.MathUtils.smoothstep(sky.night, 0.1, 0.44); g.material.color.setRGB(1 - 0.6 * dark, 1 - 0.56 * dark, 1 - 0.45 * dark); if (!on) g.material.emissive.setRGB(1, 0.93, 0.82).multiplyScalar(MID_LIFT[0] * (1 - dark)); }
     if (MG) { const bad = g.userData.bad > now; g.visible = on || bad; if (bad) g.material.opacity = 0.6; } else if (easyOn()) easyGhost(g, now, breathe);      // on this level a slot is only its outline
     g.position.y = g.userData.piece.oy + (on && !reduceMotion ? Math.abs(Math.sin(now / 140)) * 4 : 0);
   }
@@ -10589,11 +10608,11 @@ const BAR = {
 };
 const barOf = l => l.bar || BAR[l.id], paintOf = l => { const b = barOf(l); return 'style="--db:' + b.day[0] + ';--dr:' + b.day[1] + ';--nb:' + b.night[0] + ';--nr:' + b.night[1] + '"'; };
 const lineIco = d => '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + d + '"/></svg>', BAR_CHECK = '<span class="bck">' + lineIco('M4 10.5L8.500 15L16 6') + '</span>';
-/* the levels that have a best time, 쉬움 to 장인: the only record there is of what was built */
+/* 쉬움, 보통, 장인: the ones that have a best time (a clear of the 어려움 there used to be counts as 보통): the only record there is of what was built */
 function clearedOf(l) {
   const out = [false, false, false, false], re = new RegExp('^(' + l.id + (l === SAGRADA ? '|sagradafamilia' : '') + ')\\.best\\.l([0-3])\\.');
   try { for (let i = 0; i < localStorage.length; i++) { const m = re.exec(localStorage.key(i)); if (m) out[+m[2]] = true; } } catch (e) { /* private mode */ }
-  return out;
+  return [out[0], out[1] || out[2], out[3]];
 }
 const stateOf = l => (done.has(l.id) ? ', 완성' : '') + (savesOf(l.id).length ? ', 이어하기' : '');
 function renderLandmarks() {
@@ -10640,7 +10659,7 @@ const sheetOpen = () => !$('lmAll').hidden;
 function openAll() {
   const L = PICKS(), n = L.filter(l => done.has(l.id)).length;
   $('lmAllN').textContent = n + ' / ' + L.length + ' 완성';
-  $('lmAllList').innerHTML = REGIONS.map((r, k) => { const M = L.filter(l => barOf(l).at === k); return M.length ? '<h3>' + r + '</h3><div class="algr">' + M.map(l => { const c = clearedOf(l), w = c.map((v, i) => v ? LEVELS[i].name : '').filter(Boolean).join(', ');
+  $('lmAllList').innerHTML = REGIONS.map((r, k) => { const M = L.filter(l => barOf(l).at === k); return M.length ? '<h3>' + r + '</h3><div class="algr">' + M.map(l => { const c = clearedOf(l), w = c.map((v, i) => v ? LEVELS[PICK_LVLS[i]].name : '').filter(Boolean).join(', ');
     return '<button class="al" type="button" data-v="' + L.indexOf(l) + '" ' + paintOf(l) + (l === LM ? ' aria-current="true"' : '') + ' aria-label="' + l.displayName + stateOf(l) + (w ? ', 완성한 난이도 ' + w : '') + '">' + SIL(l.id) + (done.has(l.id) ? BAR_CHECK : '') + '<span class="alnm">' + barOf(l).short + '</span><span class="aldot">' + c.map(v => '<i' + (v ? ' class="y"' : '') + '></i>').join('') + '</span></button>'; }).join('') + '</div>' : ''; }).join('');
   $('lmAll').hidden = false; document.body.classList.add('allopen'); const on = $('lmAllList').querySelector('[aria-current]'); if (on) { on.scrollIntoView({ block: 'nearest' }); on.focus({ preventScroll: true }); }
   wake(); tone(620, 0.06, 'triangle', 0.08);
@@ -10662,10 +10681,10 @@ const glassNight = w => { const n = w[2] > 0.5; if (n !== glassNight.on) { glass
 
 /* ---------- the picker and the clear screen show the finished building as the chosen level leaves it ----------
    One building at a time: the look of the level before goes when the new one is ready, and the pieces of the assembly are not kept beside it.
-   쉬움 look 1, 보통 look 2, 어려움 look 2 with lamp posts, 장인 look 3. Made in small steps between pictures (tickShow), or in one go behind a sheet (flushShow). */
+   쉬움 look 1, 보통 (and a kept 어려움) look 2, 장인 look 3. Made in small steps between pictures (tickShow), or in one go behind a sheet (flushShow). */
 const SHOW = { on: null, key: '', job: null, want: '', pop: 1, at: 0, g: new THREE.Group() }; scene.add(SHOW.g); SHOW.g.visible = false;
 const SHOW_R = { sagrada: 150, paris_gothic: 174, seoul_gate: 170, beijing_temple: 166, london_bridge: 188, himeji_castle: 168, washington_capitol: 172 };
-const lookFor = l => l === 0 ? 1 : l === MASTER_LVL ? 3 : 2, lampsFor = l => l === 2;
+const lookFor = l => l === 0 ? 1 : l === MASTER_LVL ? 3 : 2, lampsFor = l => lookFor(l) === 2;      // the lamp posts are part of look 2
 /* the whole building in its usual parts. A building may read the list of stages on the bench, which can still be the short 쉬움 list or a 장인 site */
 function plainBuild(lm, ord) { const was = STAGES; STAGES = lm.ORDERS[ord].stages; try { return lm.build(0, ord); } finally { STAGES = was; } }
 const showKey = (lm, l) => lm.id + '.' + lookFor(l) + (lampsFor(l) ? 'l' : '') + (tierNow().low ? '.s' : '');
@@ -10696,18 +10715,20 @@ function clearBench() {
 /* the first screen: the building in the look of the chosen level, at once */
 function introShow() { clearBench(); wantShow(LM, S.lvl); flushShow(); }
 const LOOK_WORDS = { sagrada: ['색유리와 붉은 지붕이 생겨요', '물길과 불빛이 생겨요'], paris_gothic: ['푸른 지붕과 장미창이 살아나요', '금빛 지붕선과 분수가 생겨요'], seoul_gate: ['단청이 알록달록 칠해져요', '금빛 용마루와 등불이 생겨요'], beijing_temple: ['푸른 유리 기와와 단청이 생겨요', '금빛 지붕과 물길이 생겨요'], london_bridge: ['파란 난간과 돌벽이 살아나요', '다리에 불빛이 가득 켜져요'], himeji_castle: ['짙은 기와와 벚꽃이 생겨요', '창마다 불이 켜지고 물길이 생겨요'], washington_capitol: ['초록 지붕과 정원이 생겨요', '연못과 따뜻한 불빛이 생겨요'] };
-const lookLine = l => l === 2 ? '가로등까지 켜져요' : LEVELS[l].name + '은 이런 모습';
+const lookLine = l => LEVELS[l].name + '은 이런 모습', nextLvl = l => l === 0 ? 1 : MASTER_LVL;
 
 /* ---- after a clear: would you like the next level? Asked once for each clear, never when the clear screen comes back by itself ---- */
 const nextAsk = { t: 0, lvl: 0, back: null, at: 0 }, nextEarly = () => performance.now() - nextAsk.at < 350;      // a tap meant for the clear screen must not answer the question
-function askNextSoon() { clearTimeout(nextAsk.t); const l = S.lvl, id = LM.id; if (l >= MASTER_LVL) return; new Image().src = NEXT_PICS[id][l]; nextAsk.t = setTimeout(() => askNext(id, l), 1200); }
+function askNextSoon() { clearTimeout(nextAsk.t); const l = S.lvl, id = LM.id; if (l >= MASTER_LVL) return; new Image().src = NEXT_PICS[id][nextLvl(l) === 1 ? 0 : 1]; nextAsk.t = setTimeout(() => askNext(id, l), 1200); }
 function askNext(id, l) {
   if (S.phase !== 'done' || LM.id !== id || S.lvl !== l) return;
   if (!$('story').hidden || document.hidden) { nextAsk.t = setTimeout(() => askNext(id, l), 400); return; }      // reading. The building may go on changing behind the question
-  const n = nextAsk.lvl = l + 1, kept = n === MASTER_LVL ? masters[id] : plays[id] && plays[id].lvl === n;
-  $('nextPic').src = NEXT_PICS[id][l]; $('nextPic').alt = LM.displayName + ', ' + LEVELS[n].name + '으로 지은 모습';
-  $('nextText').textContent = n === 2 ? '다음 난이도에 도전해 보세요. 이번에는 가로등이 켜져요.' : '다음 난이도에 도전해 보세요. 건물이 더 멋있게 완성됩니다.';
-  $('nextCap').textContent = kept ? LEVELS[n].name + ': 하던 공사를 이어서 지어요' : n === 2 ? '어려움: 보통의 모습에 가로등' : LEVELS[n].name + ': ' + LOOK_WORDS[id][n === 1 ? 0 : 1];
+  const n = nextAsk.lvl = nextLvl(l), kept = n === MASTER_LVL ? masters[id] : plays[id] && plays[id].lvl === n;
+  $('nextPic').src = NEXT_PICS[id][n === 1 ? 0 : 1]; $('nextPic').alt = LM.displayName + ', ' + LEVELS[n].name + '으로 지은 모습';
+  $('nextText').textContent = '다음 난이도에 도전해 보세요. 건물이 더 멋있게 완성됩니다.';
+  $('nextCap').textContent = kept ? LEVELS[n].name + ': 하던 공사를 이어서 지어요' : LEVELS[n].name + ': ' + LOOK_WORDS[id][n === 1 ? 0 : 1];
+  /* the last step is a long one: said before the answer */
+  $('nextLong').hidden = n !== MASTER_LVL; $('nextLong').textContent = kept ? '장인은 모두 ' + MASTER_COUNT[id][0] + '개, 언제든 이어서 할 수 있어요' : '장인은 ' + MASTER_COUNT[id][0] + '개, 한 시간쯤 걸려요';
   nextAsk.back = document.activeElement; $('nextAsk').hidden = false; dressIn($('nextAsk')); nextAsk.at = performance.now(); $('nextYes').focus({ preventScroll: true });
 }
 function closeNext() { clearTimeout(nextAsk.t); if ($('nextAsk').hidden) return; $('nextAsk').hidden = true; if (nextAsk.back && nextAsk.back.isConnected) nextAsk.back.focus({ preventScroll: true }); }
@@ -10747,8 +10768,9 @@ function start(data) {
   if (live && S.lvl !== MASTER_LVL) { const at = +data.at || 0, r = recentPlay(); if (r && at && +plays[r.id].at > at) LM = r; kept = plays[LM.id] || null; if (kept) S.lvl = kept.lvl; else if (at < playAt) live = false; cam.theta = LM.view; }
   if (data.model == null && recentSave()) { LM = recentSave(); savedLvl(LM); cam.theta = LM.view; }      // something was left open in this browser
   if (live && S.lvl === MASTER_LVL) { renderLandmarks(); renderPicks(); requestAnimationFrame(loop); startMaster(masters[LM.id] || null); return; }
-  if (!live && landHas() && !leftLand()) { renderPicks(); openLand(); requestAnimationFrame(loop); return; }      // home is the land; the building is cut only when one is wanted
-  if (live) loadModel(S.lvl, S.ord);
+  if (!live && landHas() && !leftLand()) { if (S.lvl === HARD_LVL) S.lvl = 1; renderPicks(); openLand(); requestAnimationFrame(loop); return; }      // home is the land; the building is cut only when one is wanted
+  if (!live && S.lvl === HARD_LVL) S.lvl = 1;      // nothing new begins there
+  if (live) { S.old = isOldMid(kept || data); loadModel(S.lvl, S.ord); }
   applyPalette();
   fit();
   if (live && kept) { if (!loadPlay(kept)) toIntro(); }
@@ -10769,7 +10791,7 @@ showPerf();
 const hot = window.landmarkHost && window.landmarkHost.hot; if (window.landmarkHost) window.landmarkHost.kit = { dressIn };
 const hotSnap = () => (saveGame(), {
   at: Date.now(), plays: Object.assign({}, plays),
-  model: 10, masters: Object.assign({}, masters), story: storyNow(), done: [...done], land: landNow(), landAt, sel, lm: LM.id, lvl: S.lvl, e: isEasy(LM, S.lvl) ? 1 : undefined, ord: S.ord, phase: S.phase, pal: S.pal, cyc: [cyc.i, Math.round(cyc.t * 10) / 10], placed: MG ? [] : S.placed.slice(), miss: S.miss, combo: S.combo,
+  model: 10, masters: Object.assign({}, masters), story: storyNow(), done: [...done], land: landNow(), landAt, sel, lm: LM.id, lvl: S.lvl, e: isEasy(LM, S.lvl) ? 1 : undefined, k: S.lvl === 1 && !S.old ? 2 : undefined, ord: S.ord, phase: S.phase, pal: S.pal, cyc: [cyc.i, Math.round(cyc.t * 10) / 10], placed: MG ? [] : S.placed.slice(), miss: S.miss, combo: S.combo,
   maxCombo: S.maxCombo, score: S.score, hints: S.hints, pts: S.pts, earned: S.earned, used: S.used, sMiss: S.sMiss, sHint: S.sHint, elapsed: S.elapsed, muted: S.muted
 });
 if (hot && hot.snapshot) hot.snapshot(hotSnap);
