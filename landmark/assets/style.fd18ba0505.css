@@ -890,6 +890,12 @@ body.nogl{--gbg:#e3eff7f5;--gab:#f4f9fcfa}body.gln.nogl{--gbg:#3f5084f5;--gab:#4
 /* on its side: logo and button at the left, land at the right */
 @media (min-aspect-ratio:1/1){.sp-in{--u:min(.5vw,.86vh);padding-top:3vh;display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;justify-content:center;align-content:center;column-gap:4vw;row-gap:10px}.sp-isle{grid-column:2;grid-row:1/3}.sp-foot{margin:0;justify-self:center}.c3{top:70%}.c1{top:8%}}
 @media (prefers-reduced-motion:reduce){.sp *{animation:none!important}}
+
+html{background:#ffe7b0 linear-gradient(#4fb4f6 50%,#ffe7b0 50%) 0 50%/100% 300%}
+.edge{position:fixed;left:0;right:0;height:5px;pointer-events:none;background-color:#4fb4f6}
+#edgeT{top:0}#edgeB{bottom:0;background-color:#ffe7b0}
+@supports (height:100dvh){.sp-in{--u:min(1vw,calc((100dvh - 104px)/166))}@media (min-aspect-ratio:1/1){.sp-in{--u:min(.5vw,.86dvh)}}}
+@media (orientation:portrait){.sheet,#result{bottom:calc(24px + var(--safe-b))}}
 /* ---------- 정보 ---------- */
 #about{position:fixed;inset:0;z-index:32;display:grid;place-items:center;background:rgba(47,23,21,.62)}
 #about .slab{width:min(440px,calc(100% - 32px - var(--safe-l) - var(--safe-r)));max-height:calc(100% - 20px - var(--safe-t) - var(--safe-b));padding:13px 14px 16px}
@@ -905,7 +911,7 @@ body.nogl{--gbg:#e3eff7f5;--gab:#f4f9fcfa}body.gln.nogl{--gbg:#3f5084f5;--gab:#4
 #about a{display:inline-block;color:#17696f;text-decoration:underline;text-underline-offset:2px;padding:5px 4px;margin:-5px -4px}
 .abopen{position:absolute;height:28px;font-size:14px;color:var(--paper-t);z-index:3}
 .abopen::after{content:'';position:absolute;inset:-9px -8px}
-#intro .abopen{left:30px;bottom:-9px;transform:rotate(-1.5deg)}
+#intro .abopen{left:14px;bottom:-13px;transform:rotate(-1.5deg)}      /* on the name board, left of the game's name: the lower edge is full when games are waiting */
 #pause .abopen{right:14px;top:14px;transform:rotate(1.5deg)}
-@media (orientation:portrait){#intro .abopen{bottom:-7px}}
+@media (max-height:372px) and (orientation:landscape){#intro .abopen{bottom:-7px}}
 @media (max-width:350px){#about .loadpaper{padding:12px 11px 14px}#about .askrow{gap:8px}#about .askrow .pill{font-size:16px;padding-left:13px;padding-right:13px}}

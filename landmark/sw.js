@@ -1,9 +1,9 @@
 /* 오프라인 재생. 빌드마다 캐시 이름과 목록이 바뀐다. */
 'use strict';
-const HASH = '1ea710dda14b', FILES = [
+const HASH = '1bb5a0cbdef1', FILES = [
  "./",
  "assets/about.6bdcf37500.js",
- "assets/game.06e7a16ac4.js",
+ "assets/game.625fdaf09c.js",
  "assets/host.f02898424f.js",
  "assets/look-beijing_temple-2.eb781d0598.webp",
  "assets/look-beijing_temple-3.0ee91d7a66.webp",
@@ -20,7 +20,7 @@ const HASH = '1ea710dda14b', FILES = [
  "assets/look-washington_capitol-2.b180c10746.webp",
  "assets/look-washington_capitol-3.48fa91f0e3.webp",
  "assets/splash.65f4b0a214.js",
- "assets/style.51e466f773.css",
+ "assets/style.fd18ba0505.css",
  "assets/three-r128.9274bbcec8.min.js",
  "fonts/blackhansans-400.05d6d2f89e.woff2",
  "fonts/blackhansans-400.0f1ca09c7f.woff2",

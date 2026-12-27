@@ -4929,9 +4929,10 @@ let LM = SAGRADA;
 const EASY_SAMPLE = { seoul_gate: true, sagrada: true, paris_gothic: true, beijing_temple: true, london_bridge: true, himeji_castle: true, washington_capitol: true };
 /* 쉬움 is built from the same geometry in fewer, bigger chunks. Each line: [what it is, [source parts of one place, …of the next], parts shared out among the places].
    "3/a,b" = parts a and b of the old stage 3. Every source part is used exactly once (easy_check.js); "a@x>0" = the triangles of a on that side.
-   A stage's fifth entry: its places are lattices, the outline goes round each, not round every bar. near: as NEAR of a landmark, in these stages; bold: the camera keeps the places a little above the middle */
+   A stage's fifth entry: its places are lattices, the outline goes round each, not round every bar. near: as NEAR of a landmark, in these stages; bold: the camera keeps the places a little above the middle;
+   whole: see v2/seoulfix.js (stages in which all of the floor or roof stays in view, how strong the yellow of the places is) */
 const EASY = {
-  seoul_gate: { price: 400, hints: 3, stages: [
+  seoul_gate: { price: 400, hints: 3, whole: { from: 5, to: 7, tint: 0.24, fill: [[/기둥/, 0.85], [/지붕 마루$/, 0.4]] }, stages: [
     ['터 닦기', '땅을 고르고 문이 설 자리를 다집니다.', [['문 앞뒤 땅', ['0/isle0', '0/isle1']], ['문이 설 자리', ['0/pad']]]],
     ['돌 성벽', '큰 돌을 쌓아 문 아래를 만듭니다.', [['돌벽 아래쪽', ['1/bsE0', '1/bsW0']], ['돌벽 위쪽', ['1/bsE1', '1/bsW1']], ['가운데 둥근 문', ['1/ctr 8/doors']], ['양옆 성벽과 계단', ['1/endE,wlE', '1/endW,wlW']], ['돌벽 윗바닥과 담', ['1/plat,parS,parN 8/sgate']]]],
     ['1층 기둥과 벽', '돌벽 위에 나무 기둥과 1층 벽을 세웁니다.', [['1층 바깥 기둥', ['2/colcS', '2/colcN']], ['2층까지 가는 높은 기둥', ['2/tallcS', '2/tallcN']], ['1층 벽과 보', ['3/beam1S 4/brk1S 8/wall1S,wall1E 9/p1S', '3/beam1N 4/brk1N 8/wall1N,wall1W 9/p1N']]]],
@@ -7837,10 +7838,11 @@ function occlude(p) {
 function clearOcc() { occ.visible = !MG; occN = 0; occ.geometry.setDrawRange(0, 0); outline.dirty = true; }
 const PLASTER = [new THREE.Color(0xffffff), new THREE.Color(0x232c47)];
 const lineMat = new THREE.ShaderMaterial({
-  transparent: true, depthTest: false, depthWrite: false, uniforms: { ids: { value: null }, px: { value: new THREE.Vector2() }, dusk: { value: new THREE.Vector2() }, away: { value: 0 }, comb: { value: 0 }, bold: { value: 0 } },
+  transparent: true, depthTest: false, depthWrite: false, uniforms: { ids: { value: null }, px: { value: new THREE.Vector2() }, dusk: { value: new THREE.Vector2() }, away: { value: 0 }, comb: { value: 0 }, bold: { value: 0 }, fill: { value: 0 }, bad: { value: -1 } },
   vertexShader: 'varying vec2 u; void main() { u = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
-    uniform sampler2D ids; uniform vec2 px, dusk; uniform float away, comb, bold; varying vec2 u;
+    uniform sampler2D ids; uniform vec2 px, dusk; uniform float away, comb, bold, fill, bad; varying vec2 u;
+    const vec3 CORE = vec3(0.094, 0.90, 1.0), EDGE = vec3(0.17, 0.07, 0.06);
     vec2 at(vec2 d) { return texture2D(ids, u + d * px).rg; }
     /* a slit narrower than about five pixels with the same slot on both sides: a gap between two rafters of one piece, not the edge of the piece */
     float slit(vec2 d, float c, float o) {
@@ -7851,6 +7853,7 @@ const lineMat = new THREE.ShaderMaterial({
     }
     void main() {
       vec2 m = at(vec2(0.0));
+      if (bad > 0.0 && abs(m.r - bad) < 0.002) { gl_FragColor = vec4(0.93, 0.16, 0.10, 0.62); return; }
       if (bold > 0.5) {
         /* the places of the kind in hand: one line of about 1.8 px round their common silhouette, with a thin rim of the other tone on both sides, and a pale tint over the places.
            A gap narrower than both lines (or, in a lattice, than two bars) counts as inside, so lines never run together into a dark mass; two places that touch are parted by a faint hairline */
@@ -7862,36 +7865,40 @@ const lineMat = new THREE.ShaderMaterial({
         if (!me) {
           for (int i = 0; i < 12; i++) { float a = float(i) * 0.5235988; vec2 d = vec2(cos(a), sin(a));
             if (at(d * 0.9).g > 0.5 || at(d * 1.8).g > 0.5) near = 1.0; else if (at(d * 2.7).g > 0.5) near = min(near, 2.0); }
-          if (near < 1.5) { gl_FragColor = vec4(mix(brown, pale, dusk.y), 1.0); return; }
-          if (near < 2.5) { gl_FragColor = vec4(mix(pale, vec3(0.13, 0.07, 0.12), dusk.x), 0.9); return; }
+          if (near < 1.5) { gl_FragColor = vec4(CORE, 1.0); return; }
+          if (near < 2.5) { gl_FragColor = vec4(EDGE, 0.95); return; }
         } else {
           float part = 0.0; if (hole < 0.5) for (int i = 0; i < 4; i++) { vec2 p = at(i == 0 ? vec2(0.6, 0.0) : i == 1 ? vec2(-0.6, 0.0) : i == 2 ? vec2(0.0, 0.6) : vec2(0.0, -0.6)); if (p.g > 0.5 && abs(p.r - m.r) > 0.002) part = 1.0; }
           /* and a hairline of the rim's tone just inside the line, for places as pale (or as dark) as the line itself */
           float rim = 0.0; if (hole < 0.5) for (int i = 0; i < 8; i++) { float a = float(i) * 0.7853982; vec2 d = vec2(cos(a), sin(a)); if (at(d).g < 0.5 && at(d * 3.0).g < 0.5 && at(d * 5.0).g < 0.5) rim = 1.0; }
-          if (rim > 0.5) { gl_FragColor = vec4(mix(pale, vec3(0.13, 0.07, 0.12), dusk.x), 0.8); return; }
-          gl_FragColor = part > 0.5 ? vec4(mix(brown, pale, dusk.y), 0.5) : vec4(1.0, 0.93, 0.66, mix(0.24, 0.17, dusk.x)); return;
+          if (fill > 0.5 || fill < 0.0) { gl_FragColor = part > 0.5 ? vec4(EDGE, 0.5) : vec4(0.36, 0.90, 0.96, abs(fill)); return; }      // thin places between busy walls: filled with a paler tone of the line
+          if (rim > 0.5) { gl_FragColor = vec4(EDGE, 0.8); return; }
+          gl_FragColor = part > 0.5 ? vec4(EDGE, 0.5) : vec4(1.0, 0.93, 0.66, mix(0.24, 0.17, dusk.x)); if (part < 0.5 && fill > 0.0) gl_FragColor = vec4(0.36, 0.90, 0.96, fill); return;
         }
       }
-      float s = m.g, c = m.r, r = c < 0.002 ? 1.15 : 0.75, n = 0.0, core = 0.0;          // px is one CSS pixel; a little wider outside a slot than inside it
+      float s = m.g, c = m.r, r = c < 0.002 ? 1.15 : 0.75, n = 0.0, core = 0.0, red = 0.0;          // px is one CSS pixel; a little wider outside a slot than inside it
       for (int i = 0; i < 8; i++) {
         float a = float(i) * 0.7853982; vec2 d = vec2(cos(a), sin(a)) * r;
-        vec2 p = at(d), q = at(d * 0.5); s = max(s, max(p.g, q.g));
+        vec2 p = at(d), q = at(d * 0.5); s = max(s, max(p.g, q.g)); if (bad > 0.0 && (abs(p.r - bad) < 0.002 || abs(q.r - bad) < 0.002)) red = 1.0;
         vec2 e = d / r; if (abs(p.r - c) > 0.002) n += slit(e, c, p.r); if (abs(q.r - c) > 0.002) core += slit(e, c, q.r);
       }
       if (n + core < 0.1) {
+        /* the dark edge on the inner side: just inside the line, where places are pale */
+        if (c > 0.002) { float e = 0.0; for (int i = 0; i < 4; i++) { vec2 d = i == 0 ? vec2(1.0, 0.0) : i == 1 ? vec2(-1.0, 0.0) : i == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0), z = at(d * 1.5); if (abs(z.r - c) > 0.002) { e = max(e, slit(d, c, z.r)); s = max(s, z.g); } }
+          if (e < 0.1) discard; gl_FragColor = vec4(EDGE, e * mix(0.3, 0.85, s)); return; }
         /* a place inside or behind: dashes of teal on a pale line, and a breath of teal over it */
         if (c > 0.002) discard; float b = texture2D(ids, u).b, ring = 0.0;
         /* a pale rim round the dark line, so that it also stands out on dark stone and in deep shade (a dark one round the pale line of the night) */
-        for (int i = 0; i < 4; i++) { vec2 z = at(i == 0 ? vec2(2.3, 0.0) : i == 1 ? vec2(-2.3, 0.0) : i == 2 ? vec2(0.0, 2.3) : vec2(0.0, -2.3)); if (z.r > 0.002) { ring = 1.0; s = max(s, z.g); } }
-        if (ring > 0.5) { gl_FragColor = vec4(mix(vec3(1.0, 0.95, 0.84), vec3(0.13, 0.07, 0.12), dusk.x), s * 0.85); return; }
+        for (int i = 0; i < 4; i++) { vec2 z = at(i == 0 ? vec2(2.0, 0.0) : i == 1 ? vec2(-2.0, 0.0) : i == 2 ? vec2(0.0, 2.0) : vec2(0.0, -2.0)); if (z.r > 0.002) { ring = 1.0; s = max(s, z.g); } }
+        if (ring > 0.5) { gl_FragColor = vec4(EDGE, s * 0.9); return; }
         float l = texture2D(ids, u - vec2(px.x, 0.0)).b, q = texture2D(ids, u + vec2(px.x, 0.0)).b, d = texture2D(ids, u - vec2(0.0, px.y)).b, t = texture2D(ids, u + vec2(0.0, px.y)).b;
         float gx = step(0.002, abs(l - b)) + step(0.002, abs(q - b)), gy = step(0.002, abs(d - b)) + step(0.002, abs(t - b));
-        if (gx + gy < 0.5) { if (b < 0.002) discard; gl_FragColor = vec4(mix(vec3(0.10, 0.62, 0.66), vec3(0.45, 0.95, 0.95), dusk.x), 0.17); return; }
+        if (gx + gy < 0.5) { if (b < 0.002) discard; gl_FragColor = vec4(CORE, 0.10); return; }
         float s2 = gx > gy ? u.y / px.y : u.x / px.x, on = step(mod(s2, 9.0), 5.4);
-        gl_FragColor = vec4(mix(vec3(0.90, 1.0, 0.97), mix(vec3(0.0, 0.40, 0.46), vec3(0.10, 0.72, 0.76), dusk.x), on), mix(0.62, 1.0, on)); return;
+        gl_FragColor = vec4(mix(EDGE, vec3(0.05, 0.60, 0.69), on), mix(0.45, 0.9, on)); return;
       }
-      /* deep brown by day and at sunset, pale at night; on the way there the rim of the line turns first, so it always stands out */
-      float dark = mix(dusk.x, dusk.y, min(1.0, core / 2.0)); vec3 ink = mix(vec3(0.21, 0.09, 0.07), vec3(1.0, 0.93, 0.76), dark);
+      /* the core never dims with the scene */
+      float dark = mix(dusk.x, dusk.y, min(1.0, core / 2.0)); vec3 ink = red > 0.5 ? vec3(0.80, 0.08, 0.05) : CORE;
       if (away * s > 0.5) ink = mod(u.x / px.x + u.y / px.y, 11.0) < 7.0 ? mix(vec3(0.78, 0.13, 0.06), vec3(1.0, 0.62, 0.22), dark) : vec3(1.0, 0.95, 0.8);      // to be taken away: striped like site tape
       gl_FragColor = vec4(ink, min(1.0, (n + core) / 4.0) * mix(0.42, 1.0, s));      // faint while the support is missing
     }`
@@ -7940,7 +7947,7 @@ function tickOutline(force) {
   const now = [...camera.projectionMatrix.elements, ...camera.position.toArray(), ...camera.quaternion.toArray(), hop.x, hop.y], old = outline.seen;
   let moved = outline.dirty;
   for (let i = 0; i < now.length && !moved; i++) moved = Math.abs(now[i] - old[i]) > 1e-4;
-  lineMat.uniforms.away.value = MG && MG.removing ? 1 : 0; const ez = easyOn(); lineMat.uniforms.bold.value = ez ? 1 : 0; lineMat.uniforms.comb.value = ez ? STAGES[stage] && STAGES[stage].comb ? 1 : 0 : LM.COMB && STAGES[stage] && LM.COMB.test(STAGES[stage].name) ? 1 : 0;
+  { const t = performance.now(), b = outline.slots.find(q => q.g.userData.bad > t); lineMat.uniforms.bad.value = b ? (b.slot + 1) / 255 : -1; } lineMat.uniforms.away.value = MG && MG.removing ? 1 : 0; const ez = easyOn(); lineMat.uniforms.bold.value = ez ? 1 : 0; lineMat.uniforms.fill.value = ez ? fillOf() : 0; lineMat.uniforms.comb.value = ez ? STAGES[stage] && STAGES[stage].comb ? 1 : 0 : LM.COMB && STAGES[stage] && LM.COMB.test(STAGES[stage].name) ? 1 : 0;
   if (!moved) return;
   if (tierNow().skip && !force && !outline.dirty && !outline.held) { outline.held = true; redraw(); return; }      // every other picture while the view turns; the one after always catches up
   outline.held = false;
@@ -8447,6 +8454,38 @@ function wayOut(c, v) {
   let t = 1e9; const R = MG ? 74 : (LM.fitW || FIT_W) / 2, H = STAGE_TOP[Math.min(stage, STAGE_TOP.length - 1)] + 6 || LM.MODEL_H, a = v.x * v.x + v.z * v.z, b = c.x * v.x + c.z * v.z, q = c.x * c.x + c.z * c.z - R * R;
   if (a > 1e-6) t = (-b + Math.sqrt(Math.max(0, b * b - a * q))) / a; if (v.y > 1e-4) t = Math.min(t, Math.max(0, (H - c.y) / v.y)); return Math.max(20, t);
 }
+const wholeOn = () => easyOn() && !!EASY[LM.id].whole;
+const fillOf = () => { const w = EASY[LM.id].whole, p = w && sel && PIECES.find(q => q.key === sel); if (!p) return 0; if (hint.g || EZP.g) return -0.1; const t = pieceName(p), f = w.fill.find(q => q[0].test(t)); return f ? f[1] : w.tint; };
+/* the outermost points of a piece in 26 directions: enough to tell whether it is wholly in view */
+const HULL = new WeakMap();
+function hullOf(geo) {
+  let l = HULL.get(geo); if (l) return l; const a = geo.attributes.position, dirs = [], best = [], at = []; for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) if (x || y || z) dirs.push([x, y, z]), best.push(-1e9), at.push(0);
+  for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i); for (let j = 0; j < 26; j++) { const d = dirs[j], v = d[0] * x + d[1] * y + d[2] * z; if (v > best[j]) { best[j] = v; at[j] = i; } } }
+  HULL.set(geo, l = [...new Set(at)].map(i => new THREE.Vector3().fromBufferAttribute(a, i))); return l;
+}
+const hullAt = p => hullOf(p.geo).map(v => v.clone().applyAxisAngle(THREE.Object3D.DefaultUp, p.ry).add(fv.set(p.ox, p.oy, p.oz)));
+/* what must be in view: every open place of the kind in hand; from the second floor on all that this stage builds, the top of the roof with it */
+function wholePts(all) { return (all ? PIECES.filter(p => p.stage === stage) : ghosts.map(g => g.userData.piece).filter(p => p.key === sel)).flatMap(hullAt); }
+/* seen from (theta, phi): the nearest place to stand at which all points lie in the free part of the screen, and whether they do from r */
+function wholeFit(pts, r) {
+  const k = Math.tan(camera.fov * Math.PI / 360) / (window.innerHeight / 2), hw = (FREE.r - FREE.l) / 2, hh = (FREE.b - FREE.t) / 2, tag = hh > 150 ? 36 : 12, kx = k * Math.max(40, hw - 12), kt = k * Math.max(40, hh - tag), kb = k * Math.max(40, hh - 12);
+  const s = Math.sin(r.phi), b = new THREE.Vector3(s * Math.cos(r.theta), Math.cos(r.phi), s * Math.sin(r.theta)), x = new THREE.Vector3(b.z, 0, -b.x).normalize(), y = b.clone().cross(x); let R = -1e9, L = -1e9, T = -1e9, B = -1e9;
+  for (const p of pts) { const q = p.dot(b), u = p.dot(x), v = p.dot(y); R = Math.max(R, u + kx * q); L = Math.max(L, -u + kx * q); T = Math.max(T, v + kt * q); B = Math.max(B, -v + kb * q); }
+  const cb = r.c.dot(b), cx = r.c.dot(x), cy = r.c.dot(y), D0 = r.d + cb, e = 0.02 * r.d * k * 100, ok = R - cx <= kx * D0 + e && L + cx <= kx * D0 + e && T - cy <= kt * D0 + e && B + cy <= kb * D0 + e; if (ok) return { ok };
+  const D = Math.max(D0, (R + L) / (2 * kx), (T + B) / (kt + kb)), mx = (R - L) / 2, my = (T - kt * D + kb * D - B) / 2; return { ok, d: D - cb, c: new THREE.Vector3().addScaledVector(x, mx).addScaledVector(y, my).addScaledVector(b, cb) };
+}
+/* a view is only ever widened and moved, never turned */
+function wholeView(r) {
+  if (!wholeOn() || !ghosts.length) return r; const w = EASY[LM.id].whole;
+  for (const all of stage >= w.from && stage <= w.to ? [true, false] : [false]) { const pts = wholePts(all); if (!pts.length) continue; const f = wholeFit(pts, r); if (f.ok) return r; if (f.d <= cam.base * 1.02 || !all) return { ...r, c: f.c, d: Math.min(f.d, cam.base * 1.35), moved: true }; }
+  return r;
+}
+/* the view as it stands now */
+const nowView = () => ({ theta: cam.theta, phi: cam.phi, d: cam.dist, c: FOC.off.clone().setY(FOC.off.y + tgtY) });
+function wholeNow() {
+  const r = wholeView(nowView()); if (!r.moved || FOC.cut) return;
+  r.group = ghosts.filter(g => g.userData.piece.key === sel).map(g => ({ g })); goFocus(r); FOC.key = sel; FOC.stage = stage; FOC.done.clear(); redraw();
+}
 function* focusJob(key) {
   let mine = ghosts.filter(g => g.userData.piece.key === key); if (mine.some(isReady)) mine = mine.filter(isReady);      // none can be done yet: show where they will go
   const all = mine.map(g => { const q = slotSpot(g); return { g, c: q.c, r: q.r, a: facing(g, q.c) }; }); if (!all.length) return null;
@@ -8491,7 +8530,7 @@ function focusSlots() {
 }
 function goFocus(r) {
   if (easyOn() && !r.cut) r.d = Math.max(r.d, cam.base * 0.52);      // near enough to see well, never so near that the building is lost
-  for (const q of r.group) FOC.done.add(q.g);
+  r = wholeView(r); for (const q of r.group) FOC.done.add(q.g);
   FOC.on = true; FOC.group = r.group.map(q => q.g); FOC.zoom = r.d / cam.base; FOC.theta = r.theta; FOC.phi = r.phi; FOC.to.copy(r.c); FOC.to.y -= tgtY; FOC.n = S.placed.length;
   FOC.cut = r.cut ? { c: r.c.clone(), r: r.cutR, back: r.back } : null; last = performance.now();
   FOC.tw = { t: 0, len: reduceMotion ? 0 : 0.7, th: cam.theta, dt: turn(r.theta - cam.theta), ph: cam.phi, d: cam.dist, o: FOC.off.clone(), ty: TARGET.y }; cam.zoom = FOC.zoom;
@@ -8499,7 +8538,7 @@ function goFocus(r) {
 function tickFocus(dt, now) {
   if (FOC.job) { const t0 = performance.now(); let r; do r = FOC.job.next(); while (!r.done && performance.now() - t0 < 12); redraw(); if (r.done) { FOC.job = null; if (r.value) goFocus(r.value); } }
   if ((FOC.on || FOC.key) && !FOC.job && (S.phase !== 'play' || stage !== FOC.stage || sel !== FOC.key)) dropFocus();
-  else if (FOC.on && !FOC.tw && cam.zoom >= 1) { freeFocus(); }
+  else if (FOC.on && !FOC.tw && cam.zoom >= (FOC.zoom > 0.97 ? FOC.zoom * 1.12 : 1)) { freeFocus(); }
   const w = FOC.tw;
   if (w) {
     if (pts.size) { FOC.tw = null; cam.zoom = cam.dist / cam.base; FOC.to.copy(FOC.off); }      // a finger takes over where the view stands
@@ -8608,7 +8647,19 @@ function paintSky(now) {
   document.body.style.backgroundImage = 'linear-gradient(' + c[0] + ' 0%,' + c[1] + ' 48%,' + c[2] + ' 100%)';
   document.querySelector('.clouds').style.opacity = mixN(w, CLOUD).toFixed(3); $('stars-bg').style.opacity = (w[2] * w[2]).toFixed(3);
 }
+const PAGE_EDGE = { at: 0, key: '', land: [['#b5cece', '#deb68b', '#3a5276'], ['#88a749', '#888632', '#3d562d']], rack: '#c8562e', dim: [47, 23, 21] };
+function tickEdge(now) {
+  if (now - PAGE_EDGE.at < 240) return; PAGE_EDGE.at = now;
+  const w = cyc.w || [1, 0, 0], tall = window.innerHeight > window.innerWidth, open = id => { const e = $(id); return !!e && !e.hidden; }, mix = l => { const o = [0, 0, 0]; l.forEach((c, i) => { mixC.set(c); o[0] += mixC.r * w[i]; o[1] += mixC.g * w[i]; o[2] += mixC.b * w[i]; }); return o.map(v => Math.round(v * 255)); };
+  const land = S.phase === 'land', rack = tall && (land ? $('world') && $('world').dataset.mode === 'edit' : S.phase === 'play' && open('tray')); let a = land ? mix(PAGE_EDGE.land[0]) : mix(SKY.map(k => k[0])), b = rack ? mix([PAGE_EDGE.rack, PAGE_EDGE.rack, PAGE_EDGE.rack]) : land ? mix(PAGE_EDGE.land[1]) : mix(SKY.map(k => k[2]));
+  const css = c => 'rgb(' + c.join() + ')', a0 = css(a), b0 = css(b);
+  if (['pause', 'ask', 'story', 'nextAsk', 'about', 'big'].some(open)) { const d = c => c.map((v, i) => Math.round(v * 0.38 + PAGE_EDGE.dim[i] * 0.62)); a = d(a); b = d(b); }
+  else if (open('lmAll')) { const k = w[2], d = c => c.map((v, i) => Math.round(v * (0.65 - 0.05 * k) + ([79, 127, 162][i] * (1 - k) + [29, 45, 90][i] * k) * (0.35 + 0.05 * k))); a = d(a); b = d(b); }
+  const A = css(a), B = css(b), key = A + B + a0 + b0; if (key === PAGE_EDGE.key) return; PAGE_EDGE.key = key;
+  const r = document.documentElement.style, m = document.querySelector('meta[name=theme-color]'); r.backgroundColor = B; r.backgroundImage = 'linear-gradient(' + A + ' 50%,' + B + ' 50%)'; document.body.style.backgroundColor = B; if (m) m.content = A; $('edgeT').style.backgroundColor = a0; $('edgeB').style.backgroundColor = b0;
+}
 function tickSky(dt, now) {
+  tickEdge(now);
   if (!document.hidden) cyc.t += dt * cyc.speed;
   while (cyc.t >= HOLD + BLEND) { cyc.t -= HOLD + BLEND; cyc.i = (cyc.i + 1) % 3; }
   S.pal = cyc.i;
@@ -8665,17 +8716,19 @@ function easySeen() {
 }
 function tickEasy(dt, now) {
   if (!easyOn()) { if (EZP.key) Object.assign(EZP, { key: '', n: -1, stage: -1, want: 0, g: null, slips: 0, t: 0, help: false }); if (EZP.inked != null) easyInk(); return; }
-  const fresh = EZP.key !== sel || EZP.stage !== stage, put = EZP.n !== S.placed.length;
+  const first0 = EZP.n < 0, fresh = EZP.key !== sel || EZP.stage !== stage, put = EZP.n !== S.placed.length;
   if (fresh || put) {
     const first = EZP.n < 0; EZP.want = now + (first ? 900 : EZP.stage !== stage ? 750 : put ? 480 : 160); EZP.asked = now; EZP.key = sel; EZP.stage = stage; EZP.n = S.placed.length;
-    EZP.slips = 0; EZP.t = 0; EZP.g = null; EZP.help = false; FOC.done.clear();
+    EZP.slips = 0; EZP.t = 0; EZP.g = null; EZP.help = false; FOC.done.clear(); if (fresh) { EZP.re = true; EZP.z0 = cam.zoom; EZP.wide = false; }
   }
+  if (wholeOn()) { const f = [FREE.l, FREE.t, FREE.r, FREE.b].map(Math.round).join(); if (EZP.free !== f) { if (!fresh && !first0) { EZP.want = now + 350; EZP.asked = now; EZP.re = EZP.wide = true; EZP.z0 = cam.zoom; } EZP.free = f; } }
   /* the view stays where it is between two kinds; it does not swing out in between */
   if (FOC.on && !FOC.job) { FOC.key = sel; FOC.stage = stage; if (EZP.ty !== tgtY) FOC.to.y += EZP.ty - tgtY; } EZP.ty = tgtY;
   const busy = document.hidden || !$('pause').hidden || !$('story').hidden || ins.open;
-  if (EZP.want && EZP.hand > EZP.asked) EZP.want = 0;                       // the player has begun to look round: theirs
+  if (EZP.want && EZP.hand > EZP.asked) { if (wholeOn() && EZP.re && cam.zoom >= EZP.z0 - 0.01) EZP.wide = true; else EZP.want = 0; }                       // the player has begun to look round: theirs
   if (EZP.want && now >= EZP.want && !busy && !pts.size && now - EZP.hand > 1500 && !FOC.job && !FOC.tw && !hinting(now)) {
-    EZP.want = 0; const v = easySeen();
+    EZP.want = 0; const v = EZP.wide ? null : easySeen(), re = EZP.re; EZP.re = EZP.wide = false;
+    if ((!v || v.good) && re && wholeOn()) wholeNow();
     if (v && !v.good) { cam.tTheta = cam.tPhi = null; FOC.job = focusJob(sel); FOC.key = sel; FOC.stage = stage; redraw(); }
   }
   if (!busy && awake(now)) EZP.t += dt;
@@ -8725,12 +8778,12 @@ function easyWhere() {
   for (const id of ['insWhere', 'bigWhere']) $(id).setAttribute('aria-label', '어디쯤: ' + pieceName(PIECES.find(p => p.key === sel)));
 }
 /* ---- the first time: four short steps, gone at a tap or with the first piece ---- */
-const EASY_STEPS = ['아래에서 조각이 골라져요', '작은 그림에서 어디쯤인지 봐요', '건물에서 진한 선 자리를 찾아요', '톡 눌러 끼워요'];
+const EASY_STEPS = ['아래에서 조각이 골라져요', '작은 그림에서 어디쯤인지 봐요', '건물에서 하늘색 선 자리를 찾아요', '톡 눌러 끼워요'];
 function easyCoach() {
   const c = $('coach'), on = easyOn(), first = on && !EZP.note && !S.placed.length && store(EASY_COACH) !== '1'; c.classList.toggle('steps', first); c.classList.toggle('tapme', on); if (!on) return;
   if (EZP.note) { $('coachText').textContent = EZP.note; EZP.note = ''; c.hidden = false; }
   else if (first) { $('coachText').innerHTML = EASY_STEPS.map((t, i) => '<span><b>' + (i + 1) + '</b>' + t + '</span>').join(''); c.hidden = false; store(EASY_COACH, '1'); }
-  else $('coachText').textContent = '진한 선이 지금 조각의 자리예요. 작은 그림의 주황색 부분을 찾아보세요. 잘못 눌러도 실수로 세지 않아요.';
+  else $('coachText').textContent = '하늘색 선이 지금 조각의 자리예요. 작은 그림의 주황색 부분을 찾아보세요. 잘못 눌러도 실수로 세지 않아요.';
   if (!c.hidden) { dressIn(c); dress(c); }
 }
 $('coach').addEventListener('click', () => { $('coach').hidden = true; });
@@ -8948,7 +9001,7 @@ function wrong(g) {
   S.miss++; S.sMiss++; S.combo = 0; savePlay();
   g.userData.bad = performance.now() + 380;
   g.material.color.setRGB(1.6, 0.25, 0.25); g.userData.red = performance.now() + 380;
-  setTimeout(() => g.material.color.setRGB(1, 1, 1), 380);
+  redraw(); setTimeout(() => { g.material.color.setRGB(1, 1, 1); redraw(); }, 390);
   shakeTray();
   sfxWrong(); buzz([20, 40, 20]);
   toast(MG && MG.removing ? '지금 고른 것이 아니에요' : MG ? '이 자리에 할 일이 아니에요' : '이 자리의 조각이 아니에요', 1100, 'bad');
