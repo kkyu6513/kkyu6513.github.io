@@ -42,7 +42,7 @@
 <link rel="preload" href="fonts/blackhansans-400.9493df854e.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/blackhansans-400.4bbcdbe190.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="fonts/fonts.9363d47604.css">
-<link rel="stylesheet" href="assets/style.a16103c727.css">
+<link rel="stylesheet" href="assets/style.6a6d290d67.css">
 </head>
 <body>
 <i class="edge" id="edgeT" aria-hidden="true"></i><i class="edge" id="edgeB" aria-hidden="true"></i>
@@ -118,7 +118,7 @@
 </section>
 <button class="lmside" id="lmPrev" type="button" aria-label="앞 랜드마크"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10L12.5 16.5"/></svg></button>
 <button class="lmside" id="lmNext" type="button" aria-label="다음 랜드마크"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 3.5L14 10L7.5 16.5"/></svg></button>
-<div id="lmAll" role="dialog" aria-modal="true" aria-labelledby="lmAllT" hidden><div id="lmSheet"><h2><span id="lmAllT">전체 랜드마크</span><small id="lmAllN"></small></h2><div id="lmAllList"></div><button id="lmAllX" type="button" aria-label="닫기"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button></div></div>
+<div id="lmAll" role="dialog" aria-modal="true" aria-labelledby="lmAllT" hidden><div id="lmSheet"><h2><span id="lmAllT">전체 랜드마크</span><small id="lmAllN"></small></h2><button id="passGo" type="button" aria-haspopup="dialog"><svg class="pbook" viewBox="0 0 32 38" aria-hidden="true"><rect x="1" y="1" width="30" height="36" rx="5" fill="#fff1de"/><rect x="1" y="1" width="7" height="36" rx="3" fill="#f6c33b"/><circle cx="19.500" cy="15" r="7" fill="none" stroke="#c8562e" stroke-width="2.600"/><path d="M13.500 29H26" stroke="#c8562e" stroke-width="3" stroke-linecap="round"/></svg><b>뚝딱 여권</b><span id="passGoN"></span><svg class="pgo" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3L14 10L7 17"/></svg></button><div id="lmAllList"></div><button id="lmAllX" type="button" aria-label="닫기"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button></div></div>
 
 <section id="result" class="sheet" hidden>
   <div class="plaque" data-k="title" data-c="red" data-s="9"><h2>완공</h2></div>
@@ -168,6 +168,21 @@
   <div class="askrow"><button class="pill press" id="askNo" type="button" data-k="pill" data-c="olive" data-s="3">그대로 두기</button><button class="pill press" id="askYes" type="button" data-k="pill" data-c="red" data-s="6">처음부터</button></div>
 </div></div></div>
 
+<div id="pass" role="dialog" aria-modal="true" aria-labelledby="passT" hidden><div class="passbook" data-k="slab" data-c="terra" data-s="5">
+  <header><h2 id="passT">뚝딱 여권</h2><p id="passN"></p><button class="sheetx" id="passX" type="button" aria-label="닫기"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button></header>
+  <div id="passPages" tabindex="0" aria-label="도장"><ul id="passList"></ul></div>
+  <p class="passkey" aria-hidden="true"><span><i style="border:3.5px solid #5e7410"></i>쉬움</span><span><i style="border:4px double #197681"></i>보통</span><span><i class="m" style="border:3.5px solid #3f4b8c"></i>장인</span></p>
+</div></div>
+<div id="stampAct" role="status" hidden><div class="spage"></div><div class="smid"><svg class="rays" viewBox="0 0 390 390" aria-hidden="true"><path d="M320 220L338 224" stroke="#d67410"/><path d="M301 267L328 284" stroke="#f6c33b"/><path d="M266 302L276 317" stroke="#d67410"/><path d="M220 321L226 352" stroke="#f6c33b"/><path d="M170 320L166 338" stroke="#d67410"/><path d="M123 301L106 328" stroke="#f6c33b"/><path d="M88 266L73 276" stroke="#d67410"/><path d="M69 220L38 226" stroke="#f6c33b"/><path d="M70 170L52 166" stroke="#d67410"/><path d="M89 123L62 106" stroke="#f6c33b"/><path d="M124 88L114 73" stroke="#d67410"/><path d="M170 69L164 38" stroke="#f6c33b"/><path d="M220 70L224 52" stroke="#d67410"/><path d="M267 89L284 62" stroke="#f6c33b"/><path d="M302 124L317 114" stroke="#d67410"/><path d="M321 170L352 164" stroke="#f6c33b"/></svg><div id="stampInk"></div>
+  <svg class="stamper" viewBox="100 150 190 225" aria-hidden="true"><path d="M120 352Q195 374 270 352L264 340H126Z" fill="#20264f"/><rect x="112" y="292" width="166" height="54" rx="15" fill="#6f2a12"/><rect x="112" y="286" width="166" height="50" rx="15" fill="#c8562e"/><rect x="124" y="291" width="142" height="9" rx="4.500" fill="#df7a4c"/><path d="M168 290Q180 252 166 214Q150 168 195 164Q240 168 224 214Q210 252 222 290Z" fill="#b05a08"/><path d="M174 290Q188 252 173 214Q160 174 195 170Q225 174 217 208Q203 252 212 290Z" fill="#d67410"/><path d="M178 206Q170 182 190 178" fill="none" stroke="#ffae45" stroke-width="8" stroke-linecap="round"/><rect x="152" y="306" width="86" height="21" rx="6" fill="#3f4b8c"/><text id="stampLv" x="195" y="322" font-size="17" fill="#fff" text-anchor="middle"></text></svg></div>
+  <div class="stxt"><b id="stampT"></b><span id="stampN"></span></div></div>
+<div id="shot" role="dialog" aria-modal="true" aria-labelledby="shotT" hidden><div class="slab" data-k="slab" data-c="terra" data-s="5"><div class="loadpaper" data-k="paper" data-s="7">
+  <h2 id="shotT"><span class="s1">사진이 나왔어요</span><span class="s2">길게 눌러 저장</span></h2><button class="sheetx" id="shotX" type="button" aria-label="닫기"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button>
+  <div id="shotPic"><img id="shotImg" alt="내가 지은 세계 사진" draggable="false"><div id="shotToast" class="ol" data-k="flag" data-c="olive" data-s="3" role="status"><span></span></div></div>
+  <div class="shotset"><div id="shotFr" role="radiogroup" aria-label="사진 액자"><button type="button" role="radio" data-f="1" aria-checked="true">나무 액자</button><button type="button" role="radio" data-f="2" aria-checked="false">꽉 찬 화면</button></div>
+  <div class="shotgo"><button class="pill press" id="shotSave" type="button" data-k="pill" data-c="olive" data-s="3"><u data-i="save"></u><span>저장</span></button><button class="pill press" id="shotShare" type="button" data-k="pill" data-c="orange" data-s="6"><u data-i="share"></u><span>공유</span></button></div>
+  <p id="shotNote"></p></div>
+</div></div></div>
 <div id="nextAsk" role="dialog" aria-modal="true" aria-labelledby="nextText" aria-describedby="nextCap nextLong" hidden><div class="slab" data-k="slab" data-c="terra" data-s="5"><div class="loadpaper" data-k="paper" data-s="7">
   <img id="nextPic" alt="" draggable="false"><p id="nextText"></p><div id="nextCap"></div><div id="nextLong" hidden></div><div id="nextLand" hidden>내 땅의 건물도 함께 멋있어져요</div>
   <div class="askrow"><button class="pill press" id="nextNo" type="button" data-k="pill" data-c="terra" data-s="3">안할래요</button><button class="pill press" id="nextYes" type="button" data-k="pill" data-c="olive" data-s="6">할래요</button></div>
@@ -220,7 +235,7 @@
 
 <script src="assets/three-r128.9274bbcec8.min.js"></script>
 <script src="assets/host.9a301a2cc6.js"></script>
-<script src="assets/game.2325ea188a.js"></script>
+<script src="assets/game.410d5bd721.js"></script>
 <script src="assets/about.6bdcf37500.js"></script>
 </body>
 </html>

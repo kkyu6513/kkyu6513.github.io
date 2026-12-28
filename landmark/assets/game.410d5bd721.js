@@ -8147,6 +8147,7 @@ function dressIn(root) { root.querySelectorAll('[data-k]').forEach(el => { dress
 const st = (d, w) => '<path d="' + d + '" fill="none" stroke="currentColor" stroke-width="' + (w || 4.6) + '" stroke-linecap="round" stroke-linejoin="round"/>';
 const fl = d => '<path d="' + d + '" fill="currentColor" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"/>';
 const GLYPH = {
+  save: st('M14 4.500V17M8.500 12L14 17.500L19.500 12M5 23H23', 3.6), share: st('M14 17V4.500M8.500 9.500L14 4L19.500 9.500M7 14H5V24H23V14H21', 3.6),
   play: fl('M8.500 5.200C8.400 4 9.500 3.700 10.400 4.300L22.500 12.400C23.600 13.200 23.500 14.700 22.400 15.400L10.700 23.300C9.600 24 8.400 23.500 8.400 22.200Z'),
   again: st('M21.800 10.200A8.700 8.700 0 1 0 22.600 16.200') + fl('M23.600 3.900L23.200 12L15.800 10.300Z'),
   x: st('M7.300 7.800L20.900 20.500M20.400 7.200L7.800 20.900', 5.4),
@@ -9264,7 +9265,7 @@ function tickEdge(now) {
   const w = cyc.w || [1, 0, 0], tall = window.innerHeight > window.innerWidth, open = id => { const e = $(id); return !!e && !e.hidden; }, mix = l => { const o = [0, 0, 0]; l.forEach((c, i) => { mixC.set(c); o[0] += mixC.r * w[i]; o[1] += mixC.g * w[i]; o[2] += mixC.b * w[i]; }); return o.map(v => Math.round(v * 255)); };
   const land = S.phase === 'land', rack = tall && (land ? $('world') && $('world').dataset.mode === 'edit' : S.phase === 'play' && open('tray')); let a = land ? mix(PAGE_EDGE.land[0]) : mix(SKY.map(k => k[0])), b = rack ? mix([PAGE_EDGE.rack, PAGE_EDGE.rack, PAGE_EDGE.rack]) : land ? mix(PAGE_EDGE.land[1]) : mix(SKY.map(k => k[2]));
   const css = c => 'rgb(' + c.join() + ')', a0 = css(a), b0 = css(b);
-  if (['pause', 'ask', 'story', 'nextAsk', 'about', 'big'].some(open)) { const d = c => c.map((v, i) => Math.round(v * 0.38 + PAGE_EDGE.dim[i] * 0.62)); a = d(a); b = d(b); }
+  if (['pause', 'ask', 'story', 'nextAsk', 'about', 'big', 'pass', 'shot', 'stampAct'].some(open)) { const d = c => c.map((v, i) => Math.round(v * 0.38 + PAGE_EDGE.dim[i] * 0.62)); a = d(a); b = d(b); }
   else if (open('lmAll')) { const k = w[2], d = c => c.map((v, i) => Math.round(v * (0.65 - 0.05 * k) + ([79, 127, 162][i] * (1 - k) + [29, 45, 90][i] * k) * (0.35 + 0.05 * k))); a = d(a); b = d(b); }
   const A = css(a), B = css(b), key = A + B + a0 + b0; if (key === PAGE_EDGE.key) return; PAGE_EDGE.key = key;
   const r = document.documentElement.style, m = document.querySelector('meta[name=theme-color]'); r.backgroundColor = B; r.backgroundImage = 'linear-gradient(' + A + ' 50%,' + B + ' 50%)'; document.body.style.backgroundColor = B; if (m) m.content = A; $('edgeT').style.backgroundColor = a0; $('edgeB').style.backgroundColor = b0;
@@ -9527,7 +9528,7 @@ function currentStage() {
   for (let i = 0; i < STAGES.length; i++) if (BY_STAGE[i].some(p => !placedSet.has(p.id))) return i;
   return STAGES.length;
 }
-function setPhase(p) { if (p !== 'play' && p !== 'done') COUNT.quit(); if (p !== 'intro') closeAll(true); if (p !== 'done') { closeNext(); clearTimeout(finish.t); } if (p === 'play' || p === 'land') dropShow(); if (p !== 'land') $('landBar').hidden = true; AMBIENT.setMode(p); setMore(false); setPhase.at = performance.now(); redraw(); resetFocus();
+function setPhase(p) { if (p !== 'play' && p !== 'done') COUNT.quit(); if (p !== 'intro') closeAll(true); closePass(true); closeShot(true); if (p !== 'done') { closeNext(); clearTimeout(finish.t); } if (p === 'play' || p === 'land') dropShow(); if (p !== 'land') $('landBar').hidden = true; AMBIENT.setMode(p); setMore(false); setPhase.at = performance.now(); redraw(); resetFocus();
   S.phase = p;
   $('intro').hidden = p !== 'intro';
   $('result').hidden = p !== 'done';
@@ -9630,6 +9631,7 @@ function useHint() {
   updateHud();
 }
 function finish(quiet) {
+  const hadStamp = quiet ? 9 : stampOf(LM.id);
   clearGhosts();
   if (MG) { if (MG.stage < STAGES.length) MG.next(); masterLights(); shadowDirty = true; clearMaster(LM.id); } else clearPlay(LM.id);
   const total = PIECES.length;
@@ -9653,8 +9655,8 @@ function finish(quiet) {
   markDone(LM.id); landTell();
   setPhase('done'); if (!quiet) { const r = $('result'); r.style.pointerEvents = 'none'; setTimeout(() => { r.style.pointerEvents = ''; }, 600); }
   aim(LM.view, 1.26);
-  if (!quiet) { COUNT.clear(); sfxDone(); buzz([30, 60, 30, 60, 80]); if (!reduceMotion) burst(); askNextSoon(); }
-  { const l = LM, v = S.lvl, turn = () => { if (S.phase === 'done' && LM === l && S.lvl === v) wantShow(l, v, () => { clearBench(); fit(); }); }; clearTimeout(finish.t); if (quiet) turn(); else finish.t = setTimeout(turn, reduceMotion ? 300 : 1300); }
+  if (!quiet) { const id = LM.id, v = S.lvl; COUNT.clear(); stampMoment(id, hadStamp, () => { if (S.phase !== 'done' || LM.id !== id || S.lvl !== v) return; sfxDone(); buzz([30, 60, 30, 60, 80]); if (!reduceMotion) burst(); askNextSoon(); }); }
+  { const l = LM, v = S.lvl, turn = () => { if (S.phase === 'done' && LM === l && S.lvl === v) wantShow(l, v, () => { clearBench(); fit(); }); }; clearTimeout(finish.t); if (quiet) turn(); else finish.t = setTimeout(turn, (reduceMotion ? 300 : 1300) + (stampAct.end ? 1150 : 0)); }
 }
 function burst() {
   const p = LM.PALETTES[S.pal];
@@ -10573,7 +10575,8 @@ const stats = { ms: 0, calls: 0, tris: 0, shadowCalls: 0, shadowTris: 0, frames:
 const invalidate = () => { needs = true; if (!raf && isOpen) raf = requestAnimationFrame(frame); };
 const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 function clampCam() { cam.x = clamp(cam.x, -LIMIT, LIMIT); cam.z = clamp(cam.z, -LIMIT, LIMIT); cam.dist = clamp(cam.dist, 70, maxDist()); cam.tilt = clamp(cam.tilt, -8 * RAD, 42 * RAD); }
-const portrait = () => H > W, maxDist = () => portrait() ? 1700 : 1300;
+let shot = null;      // a photo is being taken: its own size and reach, and nothing on the page hears of it
+const portrait = () => H > W, maxDist = () => shot ? 3000 : portrait() ? 1700 : 1300;
 function pitchOf(d) { return clamp(lerp(8, 17.5, ss(140, 900, d)) * RAD + cam.mode * lerp(9, 15, ss(140, 700, d)) * RAD + cam.tilt, 5 * RAD, 72 * RAD); }
 let camY = 5; const smoothH = (x, z) => Math.max(1, landH(x, z));
 function placeCamera() {
@@ -10602,7 +10605,7 @@ function fitShadow() {
 const HI_PX = 250;
 function pickLods() {
   const tan = Math.tan(camera.fov * RAD / 2), c = []; for (const l of S.lm) { const k = LMK.get(l.id); if (k && k.part) c.push([k, Math.max(k.height, k.spec.fp[0] * 2) / (2 * tan * Math.max(1, camera.position.distanceTo(k.group.position))) * H]); }
-  c.sort((a, b) => b[1] - a[1]); c.forEach(([k, px], i) => { const lim = (k.want ? 0.78 : 1) * (i ? HI_PX * 1.1 : HI_PX), first = k.px == null; k.want = (qual().low ? sel && sel.kind === 'lm' && sel.id === k.id : px > lim) && !k.lifted ? 1 : 0; if (first || k.lifted || reduce()) k.fade = k.want; k.px = px; });
+  c.sort((a, b) => b[1] - a[1]); c.forEach(([k, px], i) => { const lim = (k.want ? 0.78 : 1) * (i ? HI_PX * 1.1 : HI_PX), first = k.px == null; k.want = (qual().low ? sel && sel.kind === 'lm' && sel.id === k.id : px > lim) && !k.lifted ? 1 : 0; if (first || k.lifted || shot || reduce()) k.fade = k.want; k.px = px; });
   for (const k of LMK.values()) if (k.part) { if (k.lifted) k.fade = k.want = 0; k.fHi.value.x = k.fade; k.fLo.value.x = 1 - k.fade; k.hi.visible = k.fade > 0; if (k.lo !== k.hi) k.lo.visible = k.fade < 1; else { k.lo.visible = true; k.fLo.value.x = 1; } }
 }
 const fading = () => { for (const k of LMK.values()) if (k.group && k.group.visible && k.fade !== k.want) return true; return false; };
@@ -10611,7 +10614,7 @@ function draw() {
   if (ring.userData.on) ring.visible = true; else ring.visible = false;
   const inf = R3.info; inf.autoReset = false; inf.reset(); shStat = null; R3.render(scene, camera);
   stats.calls = inf.render.calls - (shStat ? shStat[0] : 0); stats.tris = inf.render.triangles - (shStat ? shStat[1] : 0); if (shStat) { stats.shadowCalls = shStat[0]; stats.shadowTris = shStat[1]; } stats.ms = performance.now() - t; stats.frames++; inf.autoReset = true;
-  shadowDirty = false; if (O.onDraw) O.onDraw(stats.calls + (shStat ? shStat[0] : 0), stats.tris + (shStat ? shStat[1] : 0)); if (ui) ui.follow();
+  shadowDirty = false; if (shot) return; if (O.onDraw) O.onDraw(stats.calls + (shStat ? shStat[0] : 0), stats.tris + (shStat ? shStat[1] : 0)); if (ui) ui.follow();
 }
 /* the shadow map is always drawn from the light versions */
 let shStat = null, origShadow = null;
@@ -10644,22 +10647,36 @@ function flyToLandmark(id) { const l = S.lm.find(q => q.id === id), k = LMK.get(
 
 /* an opening view that has every landmark on the land in it, clear of the buttons */
 function frameAll() {
-  tween = null; Object.assign(cam, { x: 20, z: 60, yaw: 0, tilt: portrait() && mode !== 'edit' ? 0.2 : 0, dist: portrait() ? 1000 : 800 }); if (!S.lm.length || !W) return;
-  const ed = mode === 'edit', q = portrait() ? [16, 118, W - 16, H - (ed ? document.querySelector('#world.w-tall') ? 310 : 262 : 60)] : [ed ? 24 : 20, 62, W - (ed ? 172 : 20), H - (ed ? 74 : 26)], P = [];
+  const base = shot ? cam.yaw : 0; tween = null; Object.assign(cam, { x: 20, z: 60, yaw: base, tilt: shot ? shot.tilt : portrait() && mode !== 'edit' ? 0.2 : 0, dist: portrait() ? 1000 : 800 }); if (!S.lm.length || !W) return;
+  const ed = mode === 'edit', q = shot ? shot.box : portrait() ? [16, 118, W - 16, H - (ed ? document.querySelector('#world.w-tall') ? 310 : 262 : 60)] : [ed ? 24 : 20, 62, W - (ed ? 172 : 20), H - (ed ? 74 : 26)], P = [];
   for (const l of S.lm) { const k = LMK.get(l.id), e = posOf(l), y = groundY(l, k) + k.spec.ground, h = k.height || k.lm.MODEL_H * LS; for (let i = 0; i < 8; i++) { const a = sePoint(i / 8 * TAU, k.spec.fp), b = toLand(e, a[0], a[1]); P.push([b[0], y, b[1]]); } P.push([l.x, y + h, l.z]); }
   /* how much the landmarks stand in front of one another on screen: 9 points each */
   const hides = () => { const B = []; for (let i = 0; i < P.length; i += 9) { const s = P.slice(i, i + 9).map(p => project(p[0], p[1], p[2])), X = s.map(q => q.x), Y = s.map(q => q.y); B.push([Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]); } let o = 0; for (let i = 0; i < B.length; i++) for (let j = 0; j < i; j++) { const a = B[i], b = B[j], w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); if (w > 0 && h > 0) o += w * h / Math.min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1])); } return o; };
   const x0 = Math.min(...P.map(p => p[0])), x1 = Math.max(...P.map(p => p[0])), z0 = Math.min(...P.map(p => p[2])), z1 = Math.max(...P.map(p => p[2])), box = () => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of P) { const s = project(p[0], p[1], p[2]); a = Math.min(a, s.x); c = Math.max(c, s.x); b = Math.min(b, s.y); d = Math.max(d, s.y); } return [a, b, c, d]; };
   let best = null;
-  for (const yaw of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) for (let dist = 520; ; dist *= 1.07) {
+  for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) for (let yaw = base + turn, dist = shot ? 300 : 520; ; dist *= 1.07) {
     const last = dist >= maxDist(); Object.assign(cam, { x: (x0 + x1) / 2, z: (z0 + z1) / 2, yaw, dist: Math.min(dist, maxDist()) }); let b;
     for (let i = 0; i < 3; i++) { placeCamera(); b = box(); const u = planeAt((b[0] + b[2]) / 2, (b[1] + b[3]) / 2 + 30), v = planeAt((q[0] + q[2]) / 2, (q[1] + q[3]) / 2 + 30); if (i < 2) { cam.x += u.x - v.x; cam.z += u.z - v.z; } }
     const over = Math.max(0, q[0] - b[0], q[1] - b[1], b[2] - q[2], b[3] - q[3]); if (over > 0.5 && !last) continue;
-    const cost = cam.dist * (1 + 0.3 * Math.abs(yaw) + 0.7 * hides()) + over * 40; if (!best || cost < best.cost) best = { cost, c: Object.assign({}, cam) }; break;
+    const cost = cam.dist * (1 + (shot ? 0.15 : 0.3) * Math.abs(turn) + (shot ? 2.2 : 0.7) * hides()) + over * 40; if (!best || cost < best.cost) best = { cost, c: Object.assign({}, cam) }; break;
   }
   Object.assign(cam, best.c); placeCamera(); framed = JSON.stringify([cam.x, cam.z, cam.dist, cam.yaw]);
 }
 let framed = '';
+/* a photo of the land with every landmark on it in full, w x h, drawn once from the side the player is looking from. No buttons, no birds: only the land and its sky.
+   At night it is taken in the light of the setting sun. What is on the page comes back before the browser paints it */
+function shoot(w, h, box, fov, tilt) {
+  if (!isOpen || loading || !S.lm.length) return null; endShow(); tween = null; vel.x = vel.z = 0;
+  const was = Object.assign({}, cam), seen = framed, get = O.getCycle, dress = [sky, clouds].map(m => [m, m.parent, m.visible]), turn = clouds.rotation.y, out = document.createElement('canvas'); let done = false;
+  try {
+    shot = { box, tilt }; const q = weights(get()); O.getCycle = () => ({ weights: [q[0], q[1] + q[2], 0], phase: 0, blend: 0 }); for (const [m] of dress) { scene.add(m); m.visible = true; }
+    W = w; H = h; R3.setPixelRatio(1); R3.setSize(w, h, false); camera.aspect = w / h; camera.fov = fov; camera.updateProjectionMatrix(); cam.mode = 0; applyCycle(true); frameAll(); scene.fog.near = Math.max(800, cam.dist * 1.1); scene.fog.far = scene.fog.near + 3400; shadowDirty = true; draw();
+    out.width = w; out.height = h; const c = out.getContext('2d'); c.fillStyle = '#a4deff'; c.fillRect(0, 0, w, h); c.drawImage(R3.domElement, 0, 0, w, h); done = !R3.getContext().isContextLost();
+  } finally {
+    shot = null; O.getCycle = get; scene.fog.near = 800; scene.fog.far = 4200; for (const [m, p, v] of dress) { if (p) p.add(m); m.visible = v; } clouds.rotation.y = turn; Object.assign(cam, was); framed = seen; applyCycle(true); resize(); shadowDirty = true; draw();
+  }
+  return done ? out : null;
+}
 const stillFramed = () => framed === JSON.stringify([cam.x, cam.z, cam.dist, cam.yaw]);
 
 /* =========================================================  picking  ========================================================= */
@@ -10959,7 +10976,7 @@ function makeUI() {
     const end = () => { if (!knobDrag) return; const l = knobDrag.l; knobDrag = null; l.rot = deg(l.rot); syncLand(); select(sel); commit(); }; kn.addEventListener('pointerup', end); kn.addEventListener('pointercancel', end); }
   $('wMode').onclick = () => setMode(mode === 'edit' ? 'view' : 'edit'); $('wUndo').onclick = doUndo; $('wRedo').onclick = doRedo; $('wErase').onclick = () => setTool(tool && tool.k === 'erase' ? null : { k: 'erase' });
   $('wClear').onclick = () => me.confirm(true); $('wNo').onclick = () => me.confirm(false); $('wYes').onclick = () => { me.confirm(false); setTool(null); clearAll(); me.toast('땅을 비웠어요', 'teal'); };
-  $('wPhoto').onclick = () => { select(null); photo = true; el.classList.add('photo'); me.toast('화면을 누르면 돌아와요', 'teal'); invalidate(); }; $('wBuild').onclick = () => { if (placing || tool) setTool(null); select(null); photo = false; el.classList.remove('photo'); save(); if (O.onClose) O.onClose(); };
+  $('wPhoto').onclick = () => { if (placing || tool) setTool(null); select(null); if (O.onPhoto && O.onPhoto(S.lm.length)) return; photo = true; el.classList.add('photo'); me.toast(O.onPhoto ? '건물이 두 곳이면 사진을 찍을 수 있어요' : '화면을 누르면 돌아와요', 'teal', 3200); invalidate(); }; $('wBuild').onclick = () => { if (placing || tool) setTool(null); select(null); photo = false; el.classList.remove('photo'); save(); if (O.onClose) O.onClose(); };
   el.querySelector('.w-tabs').onclick = e => { const b = e.target.closest('.w-tab'); if (!b) return; cat = b.dataset.cat; tool = null; $('wItems').scrollTop = $('wItems').scrollLeft = 0; me.refresh(); };
   for (const b of [$('wItems'), el.querySelector('.w-tabs')]) b.addEventListener('scroll', more, { passive: true }); if (window.ResizeObserver) new ResizeObserver(() => { more(); dressUp(); }).observe($('wItems'));
   $('wItems').addEventListener('pointerdown', e => { const b = e.target.closest('[data-lm]'); if (b && !b.classList.contains('on')) cardDrag(b.dataset.lm, e); });
@@ -11016,8 +11033,8 @@ const api = {
   VERSION, SAVE_KEY, open, close, dispose, makeCycle, get skyParts() { return { home: scene, sky, clouds, camera }; }, get isOpen() { return isOpen; },
   serialize, get ready() { return isOpen && !loading; }, frameAll: () => { frameAll(); invalidate(); }, restore: s => { const p = parse(s); if (isOpen) { setLayout(p); undo.length = redo.length = 0; ui.refresh(); } else try { localStorage.setItem(SAVE_KEY, typeof s === 'string' ? s : JSON.stringify(s)); } catch (e) { /* nothing to keep it in */ } }, hash: hashState,
   setCompleted(ids) { O.completed = ids.slice(); if (ui) ui.refresh(); }, setMode, placeLandmark, flyToLandmark, invalidate, setQuality() { if (!isOpen) return; applyQuality(); resize(); if (!loading) draw(); },
-  view: c => { tween = null; vel.x = vel.z = 0; Object.assign(cam, c); invalidate(); }, get camera() { return Object.assign({}, cam); }, get stats() { return Object.assign({}, stats); },
-  debug: { cam, whyNot, heightAt, natural, riverX, seaAt, project: (x, z) => project(x, heightAt(x, z), z), get S() { return S; }, get LMK() { return LMK; }, get undo() { return undo.length; }, get redo() { return redo.length; }, get tool() { return tool; }, get sel() { return sel; }, get placing() { return placing; }, get mode() { return mode; }, get tween() { return tween; }, get busy() { return bakeBusy; }, get show() { return show; }, get shows() { return shows; }, endShow, get cyc() { return cyc; }, applyCycle, draw, get R3() { return R3; }, U, PROPS, addProp: (...a) => { const p = addProp(...a); if (p) afterProps(p); return p; }, select, get ui() { return ui; } }
+  shoot, view: c => { tween = null; vel.x = vel.z = 0; Object.assign(cam, c); invalidate(); }, get camera() { return Object.assign({}, cam); }, get stats() { return Object.assign({}, stats); },
+  debug: { cam, get eye() { return camera; }, whyNot, heightAt, natural, riverX, seaAt, project: (x, z) => project(x, heightAt(x, z), z), get S() { return S; }, get LMK() { return LMK; }, get undo() { return undo.length; }, get redo() { return redo.length; }, get tool() { return tool; }, get sel() { return sel; }, get placing() { return placing; }, get mode() { return mode; }, get tween() { return tween; }, get busy() { return bakeBusy; }, get show() { return show; }, get shows() { return shows; }, endShow, get cyc() { return cyc; }, applyCycle, draw, get R3() { return R3; }, U, PROPS, addProp: (...a) => { const p = addProp(...a); if (p) afterProps(p); return p; }, select, get ui() { return ui; } }
 };
 return api;
 })();
@@ -11079,7 +11096,7 @@ function openLand(ready, focus) {
       onReady: () => { endSheet(); landBar(); },
       onChange: () => { landAt = Date.now(); store(LAND_AT, String(landAt)); if (World.serialize().lm.length) store(COACH_KEY, '1'); },
       onBuild: id => leaveLand(LANDMARKS.find(l => l.id === id)),
-      lookOf: bestLookOf, lookNames: ['쉬움', '보통', '장인'], onUpgrade: id => { sfxStage(); COUNT.upgrade(id); }, onPlace: id => COUNT.place(id), quiet: () => !$('story').hidden || !$('loading').hidden || !!(window.landmarkSplash && window.landmarkSplash.isOpen),
+      lookOf: bestLookOf, lookNames: ['쉬움', '보통', '장인'], onUpgrade: id => { sfxStage(); COUNT.upgrade(id); }, onPlace: id => COUNT.place(id), onPhoto: openShot, quiet: () => shotOpen() || !$('story').hidden || !$('loading').hidden || !!(window.landmarkSplash && window.landmarkSplash.isOpen),
       hasStory: id => !!STORIES[id], onStory: id => openStory(id),
       onClose: () => leaveLand(recentSave() || LANDMARKS.find(l => !done.has(l.id)) || LM)
     });
@@ -11328,7 +11345,7 @@ const sheetOpen = () => !$('lmAll').hidden;
 function openAll() {
   COUNT.all();
   const L = PICKS(), n = L.filter(l => done.has(l.id)).length;
-  $('lmAllN').textContent = n + ' / ' + L.length + ' 완성';
+  passRow(); $('lmAllN').textContent = n + ' / ' + L.length + ' 완성';
   $('lmAllList').innerHTML = REGIONS.map((r, k) => { const M = L.filter(l => barOf(l).at === k); return M.length ? '<h3>' + r + '</h3><div class="algr">' + M.map(l => { const c = clearedOf(l), w = c.map((v, i) => v ? LEVELS[PICK_LVLS[i]].name : '').filter(Boolean).join(', ');
     return '<button class="al" type="button" data-v="' + L.indexOf(l) + '" ' + paintOf(l) + (l === LM ? ' aria-current="true"' : '') + ' aria-label="' + l.displayName + stateOf(l) + (w ? ', 완성한 난이도 ' + w : '') + '">' + SIL(l.id) + (done.has(l.id) ? BAR_CHECK : '') + '<span class="alnm">' + barOf(l).short + '</span><span class="aldot">' + c.map(v => '<i' + (v ? ' class="y"' : '') + '></i>').join('') + '</span></button>'; }).join('') + '</div>' : ''; }).join('');
   $('lmAll').hidden = false; document.body.classList.add('allopen'); const on = $('lmAllList').querySelector('[aria-current]'); if (on) { on.scrollIntoView({ block: 'nearest' }); on.focus({ preventScroll: true }); }
@@ -11472,6 +11489,7 @@ const COUNT = (() => {
     quit(all) { if (S.phase !== 'play') return; const k = 'quit/' + game(); if (told.has(k)) return; told.add(k); const m = S.lvl === MASTER_LVL; ev(k + '/' + (m ? tenth(stage) : String(stage + 1).padStart(2, '0')), '그만둠, ' + (m ? +tenth(stage).slice(1) + '%대: ' : stage + 1 + '단계: ') + name(), all); },
     hint() { once('hint/' + game(), '힌트 씀: ' + name()); }, zoom() { once('zoom/' + game(), '조각 확대: ' + name()); }, spot() { once('spot/' + game(), '자리 보기: ' + name()); },
     next(yes) { const l = nextAsk.lvl; ev('next/' + (yes ? 'yes/' : 'no/') + LEVEL[l], '다음 난이도 ' + LV[l] + ': ' + (yes ? '할래요' : '안할래요')); },
+    photo(k) { once('land/photo/' + k, { open: '내 땅 사진 찍음', save: '사진 저장 누름', share: '사진 공유 누름' }[k]); }, passport() { once('passport/open', '뚝딱 여권 열기'); }, stamp(l) { l = LEVEL[[0, 1, 3][l]]; ev('passport/stamp/' + l, '여권 도장 받음: ' + LV[LEVEL.indexOf(l)]); },
     land() { once('land/open', '내 땅 열기'); }, place(id) { once('land/place/' + id, '내 땅에 놓음: ' + of(id)); }, upgrade(id) { const l = LEVEL[[0, 0, 1, 3][bestLookOf(id)]]; once('land/upgrade/' + l, '내 땅 건물이 바뀜: ' + LV[LEVEL.indexOf(l)] + ' 모습'); },
     story(id) { once('story/open/' + id, '이야기 봄: ' + of(id)); }, all() { once('sheet/open', '전체 목록 열기'); }, mute() { once('sound/off', '소리 끔'); }
   };
@@ -11484,6 +11502,109 @@ const COUNT = (() => {
   document.addEventListener('visibilitychange', look); window.addEventListener('pagehide', gone); seen = document.visibilityState === 'visible';
   api.page(); return api;
 })();
+
+/* ---------- 뚝딱 여권 ----------
+   One stamp a landmark, for the best level finished: one ring 쉬움, two rings 보통 (and a kept 어려움), a toothed ring 장인. */
+const STAMP_INK = ['#5e7410', '#197681', '#3f4b8c'], STAMP_LV = ['쉬움', '보통', '장인'];
+/* -1 not finished yet, 0 쉬움, 1 보통, 2 장인. The oldest records and a finished mark without a record of the level count as 보통, as on the land */
+function stampOf(id) { const c = clearedOf(LANDMARKS.find(l => l.id === id)); return c[2] ? 2 : c[1] || store((id === 'sagrada' ? 'sagradafamilia' : id) + '.best1') || store(id + '.best1') ? 1 : c[0] ? 0 : done.has(id) ? 1 : -1; }
+const STAMP_RING = [c => '<circle cx="70" cy="70" r="63" stroke-width="4"/>', c => '<circle cx="70" cy="70" r="65" stroke-width="3.5"/><circle cx="70" cy="70" r="58.500" stroke-width="2"/>',
+  c => '<path stroke-width="3.5" stroke-linejoin="round" d="' + Array.from({ length: 48 }, (q, k) => { const a = k / 48 * 6.2832, r = k % 2 ? 63 : 69; return (k ? 'L' : 'M') + (70 + r * Math.cos(a)).toFixed(1) + ' ' + (70 + r * Math.sin(a)).toFixed(1); }).join('') + 'Z"/><circle cx="70" cy="70" r="58.500" stroke-width="3"/>'];
+function stampSvg(id, l, key) {
+  const C = STAMP_INK[l], n = 'st' + key, worn = tierNow().low ? '' : ' filter="url(#' + n + 'f)"';
+  return '<svg class="stamp" viewBox="0 0 140 140" aria-hidden="true" style="--db:' + C + ';--dr:' + C + ';--nb:' + C + ';--nr:' + C + ';--gdt:#fbeedd"><defs><path id="' + n + 'a" d="M25.500 70A44.500 44.500 0 0 1 114.500 70"/><filter id="' + n + 'f" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".32" numOctaves="2" seed="' + (l * 7 + id.length) + '"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -7 6.100"/><feComposite in="SourceGraphic" operator="in"/></filter></defs><g' + worn + '><g fill="none" stroke="' + C + '">' + STAMP_RING[l]() + '</g>' +
+    '<text class="arc" font-size="14" fill="' + C + '" text-anchor="middle" letter-spacing="2"><textPath href="#' + n + 'a" startOffset="50%">뚝딱 세계일주</textPath></text>' + SIL(id).replace('<svg', '<svg x="37" y="41" width="66" height="50"') + '<text x="70" y="113" font-size="19" fill="' + C + '" text-anchor="middle">' + STAMP_LV[l] + '</text></g></svg>';
+}
+const stampCount = () => PICKS().filter(l => stampOf(l.id) >= 0).length;
+const pass = { back: null }, passOpen = () => !$('pass').hidden;
+function passRow() { $('passGoN').textContent = '도장 ' + stampCount() + ' / ' + PICKS().length; }
+function openPass() {
+  if (passOpen()) return; COUNT.passport(); wake(); tone(520, 0.07, 'triangle', 0.09); pass.back = document.activeElement;
+  const L = PICKS(), n = stampCount(), turn = [-7, 5, 3, -4, 6, -5, -4, 8];
+  $('passN').textContent = '도장 ' + n + ' / ' + L.length + (n < L.length ? ' · 빈칸을 채워 보세요' : ' · 모두 모았어요');
+  $('passList').innerHTML = L.map((l, i) => { const v = stampOf(l.id); return '<li class="pst' + (v < 0 ? ' no' : '') + '" aria-label="' + l.displayName + (v < 0 ? ', 아직 없음' : ', ' + STAMP_LV[v] + ' 도장') + '"><div class="ink"' + (v < 0 ? '' : ' style="rotate:' + turn[i % 8] + 'deg"') + '>' + (v < 0 ? SIL(l.id) : stampSvg(l.id, v, i)) + '</div><b>' + barOf(l).short + '</b></li>'; }).join('');
+  $('pass').hidden = false; dressIn($('pass')); $('passPages').scrollTop = 0; $('passX').focus({ preventScroll: true });
+}
+function closePass(quiet) { if (!passOpen()) return; $('pass').hidden = true; $('passList').innerHTML = ''; if (!quiet && pass.back && pass.back.isConnected) pass.back.focus({ preventScroll: true }); }
+$('passGo').addEventListener('click', e => { e.stopPropagation(); openPass(); }); $('passX').addEventListener('click', () => closePass());
+$('pass').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closePass(); } else if (e.key === 'Tab') { e.preventDefault(); $(document.activeElement === $('passX') ? 'passPages' : 'passX').focus(); } });
+
+/* ---- a new or better stamp goes in: about a second, over the finished building, before the clear screen. A tap ends it at once ---- */
+const stampAct = { end: null, t: 0, at: 0 };
+/* before: the stamp there was when the last piece went in. next: the clear screen's own sound, paper and question */
+function stampMoment(id, before, next) {
+  const l = S.lvl === MASTER_LVL ? 2 : S.lvl ? 1 : 0; if (l <= before) { next(); return; }
+  COUNT.stamp(l); const el = $('stampAct'), hit = reduceMotion ? 0 : 240;
+  $('stampT').textContent = BAR[id].short + ' 도장 쾅!'; $('stampN').textContent = '뚝딱 여권 ' + stampCount() + ' / ' + PICKS().length; $('stampInk').innerHTML = stampSvg(id, l, 'm'); $('stampLv').textContent = STAMP_LV[l];
+  el.hidden = false; el.className = ''; void el.offsetWidth; el.className = reduceMotion ? 'on still' : 'on';
+  const noise = setTimeout(() => { tone(105, 0.16, 'triangle', 0.34); tone(70, 0.2, 'sine', 0.3, 0.01); buzz(35); }, hit);
+  stampAct.at = performance.now(); stampAct.end = () => { clearTimeout(stampAct.t); clearTimeout(noise); stampAct.end = null; el.hidden = true; $('stampInk').innerHTML = ''; next(); }; stampAct.t = setTimeout(() => stampAct.end && stampAct.end(), 1150);
+}
+$('stampAct').addEventListener('click', () => { if (stampAct.end && performance.now() - stampAct.at > 220) stampAct.end(); });      // not the tap that put the last piece in
+document.addEventListener('keydown', e => { if (!stampAct.end) return; e.preventDefault(); e.stopPropagation(); if (['Escape', 'Enter', ' '].includes(e.key)) stampAct.end(); }, true);
+
+/* ---------- a photo of 내 땅 ----------
+   1: the wooden frame, 1080 x 1350. 2: the whole screen, 1080 x 1920. World.shoot draws the land without its buttons. */
+const shotAt = { n: 0, kind: 1, made: {}, back: null, t: 0, busy: 0 }, shotOpen = () => !$('shot').hidden;
+const SHOT = { title: '뚝딱 세계일주', line: '내가 지은 세계', site: 'ttukttak.world', name: 'ttukttak-world.jpg' };
+const UA = navigator.userAgent || '', IN_APP = /KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|Barcelona|Line\/|NAVER|DaumApps|musical_ly|Bytedance|TikTok|Twitter|; wv\)/i.test(UA), IOS = /iP(hone|ad|od)/.test(UA) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+/* a kit shape as a picture for the canvas */
+const kitPic = (k, c, s, w, h) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + 2 * (w + 20) + '" height="' + 2 * (h + 20) + '" viewBox="-10 -10 ' + (w + 20) + ' ' + (h + 20) + '">' + SHAPE[k](w, h, c, s) + '</svg>'); });
+async function makeShot(kind) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), n = shotAt.n, sign = '"Black Han Sans","Apple SD Gothic Neo","Malgun Gothic",sans-serif', body = '"Nanum Gothic","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  const text = (s, x, y, px, face, col, lip) => { g.font = (face === body ? '800 ' : '400 ') + px + 'px ' + face; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; if (lip) { g.fillStyle = lip; g.fillText(s, x, y + px * 0.055); } g.fillStyle = col; g.fillText(s, x, y); };
+  /* the land first: it is drawn in one go, before anything waits */
+  const land = kind === 1 ? World.shoot(880, 880, [46, 80, 834, 806], 40, 0.06) : World.shoot(1080, 1920, [64, 430, 1016, 1330], 50, 0.2); if (!land) throw new Error('no picture');
+  if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load('400 40px "Black Han Sans"', SHOT.title + SHOT.line + ' · 건물0123456789곳'), document.fonts.load('800 30px "Nanum Gothic"', SHOT.site + '건물0123456789곳')]).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
+  c.width = 1080; c.height = kind === 1 ? 1350 : 1920; g.scale(2, 2);
+  if (kind === 1) {
+    const sky = g.createLinearGradient(0, 0, 0, 675); [[0, '#63bdf5'], [0.6, '#aee0fb'], [1, '#ffe7b0']].forEach(a => sky.addColorStop(...a)); g.fillStyle = sky; g.fillRect(0, 0, 540, 675);
+    const put = async (k, col, s, x, y, w, h) => { try { g.drawImage(await kitPic(k, col, s, w, h), x - 10, y - 10, w + 20, h + 20); } catch (e) { g.fillStyle = TONE[col][2]; g.fillRect(x, y, w, h); } };
+    await put('slab', 'terra', 5, 16, 34, 508, 625); await put('paper', 'cream', 7, 34, 66, 472, 574);
+    const box = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    box(50, 98, 440, 440, 9); g.save(); g.clip(); g.drawImage(land, 50, 98, 440, 440); g.restore(); box(52, 100, 436, 436, 7); g.lineWidth = 4; g.strokeStyle = '#8a3417'; g.stroke();
+    await put('title', 'red', 4, 110, 8, 320, 78); text(SHOT.title, 270, 61, 41, sign, '#fff1de', TONE.red[0]);
+    text(SHOT.line + ' · 건물 ' + n + '곳', 270, 577, 29, sign, '#4a2521'); await put('tag', 'teal', 3, 170, 592, 200, 33); text(SHOT.site, 270, 615, 18.5, body, '#fff1de');
+  } else {
+    g.drawImage(land, 0, 0, 540, 960); let q = g.createLinearGradient(0, 0, 0, 250); q.addColorStop(0, '#1d6aa866'); q.addColorStop(1, '#1d6aa800'); g.fillStyle = q; g.fillRect(0, 0, 540, 250);
+    q = g.createLinearGradient(0, 560, 0, 960); q.addColorStop(0, '#0b3a4600'); q.addColorStop(0.62, '#0b3a46d9'); q.addColorStop(1, '#0b3a46d9'); g.fillStyle = q; g.fillRect(0, 560, 540, 400);
+    g.shadowColor = '#0b3a4688'; g.shadowBlur = 30; text(SHOT.title, 270, 144, 60, sign, '#fff', '#13506b'); g.shadowBlur = 0; g.shadowColor = 'transparent';
+    text(SHOT.line, 270, 752, 44, sign, '#fff'); text('건물 ' + n + '곳', 270, 790, 23, body, '#fff');
+    g.fillStyle = '#ffffffee'; g.beginPath(); g.arc(178, 836, 24, Math.PI / 2, Math.PI * 1.5); g.arc(362, 836, 24, -Math.PI / 2, Math.PI / 2); g.closePath(); g.fill(); text(SHOT.site, 270, 843.5, 22, body, '#13616b');
+  }
+  const blob = await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('no file')), 'image/jpeg', 0.92));
+  return { canvas: c, blob, url: URL.createObjectURL(blob), file: window.File ? new File([blob], SHOT.name, { type: 'image/jpeg' }) : null };
+}
+const canShareShot = m => { try { return !!(m.file && navigator.share && navigator.canShare && navigator.canShare({ files: [m.file] })); } catch (e) { return false; } };
+/* n: how many landmarks stand on the land. false: too few, the land shows itself without its buttons instead */
+function openShot(n) {
+  if (n < 2) return false; if (shotOpen()) return true; COUNT.photo('open'); wake(); [1, 2].forEach(i => tone(1500 - i * 300, 0.04, 'square', 0.05, i * 0.06));
+  shotAt.n = n; shotAt.back = document.activeElement; shotAt.made = {}; $('shot').hidden = false; $('shot').classList.remove('hold'); $('shotToast').classList.remove('on'); dressIn($('shot')); frameShot(1); $('shotX').focus({ preventScroll: true }); return true;
+}
+async function frameShot(kind) {
+  shotAt.kind = kind; const turn = ++shotAt.busy; for (const b of $('shotFr').children) b.setAttribute('aria-checked', String(+b.dataset.f === kind)); $('shot').dataset.f = kind; $('shotNote').textContent = '공유할 앱은 폰 목록에서 골라요.';
+  const go = on => { $('shotSave').disabled = $('shotShare').disabled = !on; $('shotPic').classList.toggle('wait', !on); }; go(false);
+  try {
+    if (!shotAt.made[kind]) { await new Promise(r => setTimeout(r, 60)); if (turn !== shotAt.busy || !shotOpen()) return; const m = await makeShot(kind); if (!shotOpen()) { URL.revokeObjectURL(m.url); return; } shotAt.made[kind] = m; }
+    if (turn !== shotAt.busy) return; $('shotImg').src = shotAt.made[kind].url; go(true);
+  } catch (e) { if (turn !== shotAt.busy) return; console.warn(e); $('shotPic').classList.remove('wait'); $('shotNote').textContent = '사진을 만들지 못했어요. 닫고 다시 눌러 주세요.'; }
+}
+function closeShot(quiet) {
+  if (!shotOpen()) return; $('shot').hidden = true; shotAt.busy++; clearTimeout(shotAt.t); $('shotImg').removeAttribute('src'); for (const k in shotAt.made) URL.revokeObjectURL(shotAt.made[k].url); shotAt.made = {};
+  if (!quiet && shotAt.back && shotAt.back.isConnected) shotAt.back.focus({ preventScroll: true });
+}
+function shotSay(s) { const t = $('shotToast'); t.lastElementChild.textContent = s; t.classList.add('on'); dress(t); clearTimeout(shotAt.t); shotAt.t = setTimeout(() => t.classList.remove('on'), 2400); }
+/* a browser inside another app often can neither share nor save a file: there the picture itself is held down. As data, which more of them can keep */
+function holdShot(m) { $('shotImg').src = m.canvas.toDataURL('image/jpeg', 0.92); $('shot').classList.add('hold'); $('shotNote').textContent = '사진을 길게 눌러 저장해 주세요. 안 되면 화면을 캡처해 주세요.'; dressIn($('shot')); }
+function unholdShot() { $('shot').classList.remove('hold'); frameShot(shotAt.kind); dressIn($('shot')); }
+function keepShot(m) { if (IN_APP || !('download' in HTMLAnchorElement.prototype)) { holdShot(m); return; } const a = document.createElement('a'); a.href = m.url; a.download = SHOT.name; document.body.appendChild(a); a.click(); a.remove(); shotSay('사진을 저장했어요'); $('shotNote').textContent = '저장이 안 되면 사진을 길게 눌러 주세요.'; }
+function handShot(m) { navigator.share({ files: [m.file] }).catch(e => { if (e && e.name === 'AbortError' || !shotOpen()) return; keepShot(m); }); }
+/* on an iPhone a saved file does not go among the photos, but the phone's own list has 이미지 저장 in it */
+$('shotSave').addEventListener('click', () => { const m = shotAt.made[shotAt.kind]; if (!m) return; COUNT.photo('save'); if (IOS && canShareShot(m)) { $('shotNote').textContent = "목록에서 '이미지 저장'을 누르면 사진첩에 들어가요."; handShot(m); } else keepShot(m); });
+$('shotShare').addEventListener('click', () => { const m = shotAt.made[shotAt.kind]; if (!m) return; COUNT.photo('share'); if (canShareShot(m)) handShot(m); else { keepShot(m); if (!$('shot').classList.contains('hold')) $('shotNote').textContent = '저장한 사진을 앱에서 골라 올려 주세요.'; } });
+$('shotFr').addEventListener('click', e => { const b = e.target.closest('button'); if (b && +b.dataset.f !== shotAt.kind) { wake(); tone(520, 0.05, 'triangle', 0.08); frameShot(+b.dataset.f); } });
+$('shotX').addEventListener('click', () => $('shot').classList.contains('hold') ? unholdShot() : closeShot()); $('shot').addEventListener('click', e => { if (e.target === $('shot')) closeShot(); });
+$('shot').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') $('shotX').click(); else if (e.key === 'Tab') { e.preventDefault(); const l = [...$('shot').querySelectorAll('button')].filter(b => !b.disabled && b.offsetWidth), i = l.indexOf(document.activeElement); l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); } });
 
 /* =========================================================
    5. Boot (keeps a game in progress across page updates)
