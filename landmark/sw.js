@@ -1,9 +1,9 @@
 /* 오프라인 재생. 빌드마다 캐시 이름과 목록이 바뀐다. */
 'use strict';
-const HASH = 'de875f8165fd', FILES = [
+const HASH = 'cd2a64ce721a', FILES = [
  "./",
  "assets/about.6bdcf37500.js",
- "assets/game.592794f49f.js",
+ "assets/game.2325ea188a.js",
  "assets/host.9a301a2cc6.js",
  "assets/look-beijing_temple-2.eb781d0598.webp",
  "assets/look-beijing_temple-3.0ee91d7a66.webp",
@@ -159,6 +159,8 @@ const ROOT = new URL('./', self.location.href), NAME = 'landmark:' + ROOT.pathna
 const LIST = new Map(FILES.map(f => [new URL(f, ROOT).href, 1])), HOME = ROOT.href, WAIT = 4000;
 /* a host may answer with a redirect (/index.html to /); a redirected copy cannot be served for a page load */
 const plain = async r => r.redirected ? new Response(await r.blob(), { status: r.status, headers: r.headers }) : r;
+/* the anonymous count goes straight out: a request that passes through here is lost when it is sent while the page is being left. Browsers without routes ask the listener below, which leaves it alone */
+self.addEventListener('install', e => { try { if (e.addRoutes) e.waitUntil(e.addRoutes([{ condition: { urlPattern: new URLPattern({ hostname: 'ttukttak.goatcounter.com' }) }, source: 'network' }]).catch(() => {})); } catch (x) { /* as before */ } });
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(CACHE);
   await Promise.all([...LIST.keys()].map(async u => { const r = await fetch(u, { cache: u.includes('/assets/') || u.includes('/fonts/') ? 'default' : 'no-cache' }); if (!r.ok) throw new Error(r.status + ' ' + u); await c.put(u, await plain(r)); }));

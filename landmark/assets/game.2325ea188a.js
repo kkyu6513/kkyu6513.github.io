@@ -8295,7 +8295,7 @@ function renderInspector() {
   dress($('insWell'));      // a name on two lines makes the well lower: its shape follows at once, not only when the next frame finds a new size
 }
 function openBig() {
-  if (!ins.p || ins.open) return;
+  if (!ins.p || ins.open) return; COUNT.zoom();
   ins.open = true; ins.openedAt = performance.now(); ins.zoom = 1; { const s = bestSide(ins.p); ins.yaw = s.yaw; ins.pitch = s.pitch; ins.sway = 0; ins.touched = performance.now(); }
   $('big').hidden = false; dressIn($('big')); sizeView($('bigView')); ins.dirty = true;
   $('bigClose').focus({ preventScroll: true });
@@ -9135,7 +9135,7 @@ function* focusJob(key) {
 }
 /* asked for with the button on the card, or by closing the enlarged piece. Free, and it marks nothing: it only goes and looks */
 function focusSlots() {
-  if (S.phase !== 'play' || !sel || !ghosts.length) return; wake();
+  if (S.phase !== 'play' || !sel || !ghosts.length) return; wake(); COUNT.spot();
   if (MG && !canPlace(sel)) toast('아직 차례가 아닌 자리예요', 1300, 'wait');
   clearHint(); $('coach').hidden = true; if (FOC.key !== sel || FOC.stage !== stage) FOC.done.clear(); FOC.job = focusJob(sel); FOC.key = sel; FOC.stage = stage; cam.tTheta = cam.tPhi = null; tone(520, 0.07, 'sine', 0.08); redraw();
 }
@@ -9527,7 +9527,7 @@ function currentStage() {
   for (let i = 0; i < STAGES.length; i++) if (BY_STAGE[i].some(p => !placedSet.has(p.id))) return i;
   return STAGES.length;
 }
-function setPhase(p) { if (p !== 'intro') closeAll(true); if (p !== 'done') { closeNext(); clearTimeout(finish.t); } if (p === 'play' || p === 'land') dropShow(); if (p !== 'land') $('landBar').hidden = true; AMBIENT.setMode(p); setMore(false); setPhase.at = performance.now(); redraw(); resetFocus();
+function setPhase(p) { if (p !== 'play' && p !== 'done') COUNT.quit(); if (p !== 'intro') closeAll(true); if (p !== 'done') { closeNext(); clearTimeout(finish.t); } if (p === 'play' || p === 'land') dropShow(); if (p !== 'land') $('landBar').hidden = true; AMBIENT.setMode(p); setMore(false); setPhase.at = performance.now(); redraw(); resetFocus();
   S.phase = p;
   $('intro').hidden = p !== 'intro';
   $('result').hidden = p !== 'done';
@@ -9565,7 +9565,7 @@ function startGame(ready) {
   clearSolids(); if (MG) MG.stale = true;
   buildGhosts(); renderPips(); renderTray(); updateHud();
   hideStoryCard(); $('coach').hidden = false;
-  setPhase('play');
+  setPhase('play'); COUNT.start();
   aim(LM.view, 1.15);
   toast(STAGES[0].name, MG ? 5000 : 3000, 'stage');
   tone(440, 0.1, 'triangle', 0.12); tone(660, 0.14, 'triangle', 0.12, 0.09);
@@ -9580,7 +9580,7 @@ function resume(was) {
   renderPips(); renderTray(); updateHud();
   storyReach(stage);
   $('coach').hidden = S.placed.length > 0;
-  setPhase('play');
+  setPhase('play'); COUNT.resume();
 }
 function place(g) {
   const p = g.userData.piece;
@@ -9598,7 +9598,7 @@ function place(g) {
   gainPop(p, won, spot);
   if (!ghosts.length) {
     if (stage < STAGES.length - 1) {
-      storyStage(stage); stage++;
+      storyStage(stage); stage++; COUNT.stage(stage);
       sel = null;
       buildGhosts(); sfxStage();
       toast(STAGES[stage].name, MG ? 4500 : 3000, 'stage');
@@ -9620,7 +9620,7 @@ function wrong(g) {
 }
 function useHint() {
   if (S.phase !== 'play' || !ghosts.length || (hint.key === sel && hinting(performance.now()))) return;
-  if (!payHint()) return;
+  if (!payHint()) return; COUNT.hint();
   wake();
   if (MG && !canPlace(sel)) { sel = nextKey(sel); renderTray(); showCard(true); }
   clearHint(); hint.key = sel; hint.job = hintJob();
@@ -9653,7 +9653,7 @@ function finish(quiet) {
   markDone(LM.id); landTell();
   setPhase('done'); if (!quiet) { const r = $('result'); r.style.pointerEvents = 'none'; setTimeout(() => { r.style.pointerEvents = ''; }, 600); }
   aim(LM.view, 1.26);
-  if (!quiet) { sfxDone(); buzz([30, 60, 30, 60, 80]); if (!reduceMotion) burst(); askNextSoon(); }
+  if (!quiet) { COUNT.clear(); sfxDone(); buzz([30, 60, 30, 60, 80]); if (!reduceMotion) burst(); askNextSoon(); }
   { const l = LM, v = S.lvl, turn = () => { if (S.phase === 'done' && LM === l && S.lvl === v) wantShow(l, v, () => { clearBench(); fit(); }); }; clearTimeout(finish.t); if (quiet) turn(); else finish.t = setTimeout(turn, reduceMotion ? 300 : 1300); }
 }
 function burst() {
@@ -9683,7 +9683,7 @@ function renderPicks() {
 }
 $('levels').addEventListener('click', e => {
   const b = e.target.closest('.pick'); if (!b) return;
-  S.lvl = +b.dataset.v; renderPicks(); wantShow(LM, S.lvl); $('levels').querySelector('[aria-checked="true"]').focus({ preventScroll: true });
+  S.lvl = +b.dataset.v; COUNT.level(); renderPicks(); wantShow(LM, S.lvl); $('levels').querySelector('[aria-checked="true"]').focus({ preventScroll: true });
   wake(); tone(560 + 60 * S.lvl, 0.06, 'triangle', 0.08);
 });
 /* landmarks: one paper card each, on the same rack that holds the pieces while playing */
@@ -9841,7 +9841,7 @@ window.addEventListener('resize', () => requestAnimationFrame(showLm));
 if (turnMq.addEventListener) turnMq.addEventListener('change', turnTip);
 turnTip();
 $('hintBtn').addEventListener('click', useHint);
-$('soundBtn').addEventListener('click', () => { S.muted = !S.muted; if (!S.muted) { wake(); tone(660, 0.08, 'triangle', 0.1); } updateHud(); });
+$('soundBtn').addEventListener('click', () => { S.muted = !S.muted; if (S.muted) COUNT.mute(); if (!S.muted) { wake(); tone(660, 0.08, 'triangle', 0.1); } updateHud(); });
 
 const dummy = new THREE.Object3D();
 let last = performance.now(), hudClock = 0; loop.eye = new Array(32).fill(0);
@@ -10744,7 +10744,7 @@ function drop() {
   const p = placing, k = LMK.get(p.id); placing = null; k.lifted = false; k.uTint.value.w = 0; ui && ui.why(null);
   const ok = p.seen && !p.why, to = ok ? { id: p.id, x: p.x, z: p.z, rot: deg(p.rot) } : p.from; S.lm = S.lm.filter(l => l.id !== p.id); if (to) S.lm.push(to); S.lm.sort((a, b) => a.id < b.id ? -1 : 1);
   if (ok && !reduce() && k.group) { k.hop = 16; hops.push({ k, t: 0 }); } syncLand(); if (to) select({ kind: 'lm', id: p.id }); else select(null);
-  if (!ok && p.seen && ui) ui.toast(p.why + (p.from ? '. 제자리로 돌려놨어요' : ''), 'red'); commit(); return ok;
+  if (!ok && p.seen && ui) ui.toast(p.why + (p.from ? '. 제자리로 돌려놨어요' : ''), 'red'); commit(); if (ok && !p.from && O.onPlace) O.onPlace(p.id); return ok;
 }
 function placeLandmark(id, x, z, rot) { if (!LMK.has(id) || !O.completed.includes(id)) return false; begin(); S.lm = S.lm.filter(l => l.id !== id); lift(id, x, z, rot || 0, null); return drop(); }
 const nameOf = id => LMK.get(id).lm.displayName;
@@ -11068,7 +11068,7 @@ function leftLand(v) { try { if (v == null) return sessionStorage.getItem(LEFT_K
 function openLand(ready, focus) {
   if (S.phase === 'land') return;
   sel = null; confLife = 0; confMesh.visible = false; $('turnTip').hidden = true; saveGame();
-  setPhase('land'); leftLand(false);
+  setPhase('land'); COUNT.land(); leftLand(false);
   behindSheet('내 땅으로 가는 중', () => {
     dropMaster(); dropShadow();
     World.open({
@@ -11079,7 +11079,7 @@ function openLand(ready, focus) {
       onReady: () => { endSheet(); landBar(); },
       onChange: () => { landAt = Date.now(); store(LAND_AT, String(landAt)); if (World.serialize().lm.length) store(COACH_KEY, '1'); },
       onBuild: id => leaveLand(LANDMARKS.find(l => l.id === id)),
-      lookOf: bestLookOf, lookNames: ['쉬움', '보통', '장인'], onUpgrade: () => sfxStage(), quiet: () => !$('story').hidden || !$('loading').hidden || !!(window.landmarkSplash && window.landmarkSplash.isOpen),
+      lookOf: bestLookOf, lookNames: ['쉬움', '보통', '장인'], onUpgrade: id => { sfxStage(); COUNT.upgrade(id); }, onPlace: id => COUNT.place(id), quiet: () => !$('story').hidden || !$('loading').hidden || !!(window.landmarkSplash && window.landmarkSplash.isOpen),
       hasStory: id => !!STORIES[id], onStory: id => openStory(id),
       onClose: () => leaveLand(recentSave() || LANDMARKS.find(l => !done.has(l.id)) || LM)
     });
@@ -11190,7 +11190,7 @@ function renderStory(id) {
     }).join('') + '</div></section>';
 }
 function openStory(id, key) {
-  if (!STORIES[id]) return;
+  if (!STORIES[id]) return; COUNT.story(id);
   wake(); hideStoryCard(); if (S.phase === 'play') saveGame();
   story.id = id; story.back = document.activeElement; renderStory(id);
   $('story').hidden = false; dressIn($('story')); $('storyBody').scrollTop = 0;
@@ -11309,7 +11309,7 @@ $('lmCards').addEventListener('scroll', barEdges, { passive: true });
 window.addEventListener('resize', () => { showLm.until = 0; requestAnimationFrame(() => showLm()); });
 /* the one way to another landmark, for chip, arrow, key and sheet */
 function pickLm(l) {
-  if (!LANDMARKS.includes(l)) return; if (l !== LM) { savedLvl(l); showLm.until = performance.now() + 600; setLandmark(l); showLm(true); }
+  if (!LANDMARKS.includes(l)) return; if (l !== LM) { savedLvl(l); showLm.until = performance.now() + 600; setLandmark(l); COUNT.pick(); showLm(true); }
   wake(); tone(520, 0.07, 'triangle', 0.09); tone(700, 0.09, 'triangle', 0.09, 0.07);
 }
 $('lmCards').addEventListener('click', e => { const b = e.target.closest('.lm'); if (!b) return; pickLm(PICKS()[+b.dataset.v]); b.focus({ preventScroll: true }); });
@@ -11326,6 +11326,7 @@ function seatArrows() { const y = Math.round((FREE.t + FREE.b) / 2) - 23; $('lmP
 /* ---- 전체: every landmark by continent. The 3D picture rests while it is open ---- */
 const sheetOpen = () => !$('lmAll').hidden;
 function openAll() {
+  COUNT.all();
   const L = PICKS(), n = L.filter(l => done.has(l.id)).length;
   $('lmAllN').textContent = n + ' / ' + L.length + ' 완성';
   $('lmAllList').innerHTML = REGIONS.map((r, k) => { const M = L.filter(l => barOf(l).at === k); return M.length ? '<h3>' + r + '</h3><div class="algr">' + M.map(l => { const c = clearedOf(l), w = c.map((v, i) => v ? LEVELS[PICK_LVLS[i]].name : '').filter(Boolean).join(', ');
@@ -11402,17 +11403,17 @@ function askNext(id, l) {
   nextAsk.back = document.activeElement; $('nextAsk').hidden = false; dressIn($('nextAsk')); nextAsk.at = performance.now(); $('nextYes').focus({ preventScroll: true });
 }
 function closeNext() { clearTimeout(nextAsk.t); if ($('nextAsk').hidden) return; $('nextAsk').hidden = true; if (nextAsk.back && nextAsk.back.isConnected) nextAsk.back.focus({ preventScroll: true }); }
-$('nextNo').addEventListener('click', () => { if (!nextEarly()) closeNext(); });
-$('nextAsk').addEventListener('click', e => { if (e.target === $('nextAsk') && !nextEarly()) closeNext(); });
-$('nextYes').addEventListener('click', () => { if (nextEarly()) return; closeNext(); if (S.phase !== 'done') return; S.lvl = nextAsk.lvl; renderPicks(); goStart(); });
-document.addEventListener('keydown', e => { if ($('nextAsk').hidden) return; if (e.key === 'Escape') closeNext(); else if (e.key === 'Tab') { e.preventDefault(); $(document.activeElement === $('nextYes') ? 'nextNo' : 'nextYes').focus(); } });
+$('nextNo').addEventListener('click', () => { if (!nextEarly()) { COUNT.next(false); closeNext(); } });
+$('nextAsk').addEventListener('click', e => { if (e.target === $('nextAsk') && !nextEarly()) { COUNT.next(false); closeNext(); } });
+$('nextYes').addEventListener('click', () => { if (nextEarly()) return; COUNT.next(true); closeNext(); if (S.phase !== 'done') return; S.lvl = nextAsk.lvl; renderPicks(); goStart(); });
+document.addEventListener('keydown', e => { if ($('nextAsk').hidden) return; if (e.key === 'Escape') { COUNT.next(false); closeNext(); } else if (e.key === 'Tab') { e.preventDefault(); $(document.activeElement === $('nextYes') ? 'nextNo' : 'nextYes').focus(); } });
 
 /* ---- the opening picture stands in front until the first screen can be shown. A game that comes back by itself needs no tap ---- */
 function splashReady() {
-  const s = window.landmarkSplash; if (!s || s.told) return; s.told = true;
+  const s = window.landmarkSplash; if (!s || S.phase === 'play') COUNT.first(); if (!s || s.told) return; s.told = true;
   if (S.phase === 'play') { s.ready(); s.el.classList.add('bye'); setTimeout(() => s.dispose(), 320); } else s.ready();
 }
-if (window.landmarkSplash) { window.landmarkSplash.began = true; window.landmarkSplash.progress(0.85); window.landmarkSplash.onGo = () => { wake(); turnTip.on = true; turnTip(); }; }
+if (window.landmarkSplash) { window.landmarkSplash.began = true; window.landmarkSplash.progress(0.85); window.landmarkSplash.onGo = () => { COUNT.splash(); COUNT.first(); wake(); turnTip.on = true; turnTip(); }; }
 
 /* ---- 내 땅 is home once something stands on it; from there two plain ways lead on: the game that waits, and the buildings ---- */
 function landBar() {
@@ -11422,6 +11423,68 @@ function landBar() {
 $('landOn').addEventListener('click', () => { if (S.phase === 'land' && World.ready) leaveLand(recentSave() || LM, true); });
 $('landPick').addEventListener('click', () => { if (S.phase === 'land' && World.ready) leaveLand(LANDMARKS.find(l => !done.has(l.id)) || LM); });
 
+/* ---------- anonymous counting ---------- */
+const COUNT = (() => {
+  const TO = 'https://ttukttak.goatcounter.com/count', ON = location.protocol === 'https:' && location.hostname === 'ttukttak.world';
+  const GAP = 350, CAP = 30, LEVEL = ['easy', 'normal', 'hard', 'master'], LV = ['쉬움', '보통', '어려움', '장인'];      // the server takes 4 a second; after CAP in a minute the rest waits
+  const line = [], sent = [], told = new Set(); let timer = 0, last = -1e9, seen = false;
+  function out(o) {
+    if (navigator.onLine === false) return; last = performance.now(); sent.push(last);
+    let u = TO + '?rnd=' + Math.random().toString(36).slice(2, 7); for (const k in o) if (o[k] !== '' && o[k] != null) u += '&' + k + '=' + encodeURIComponent(o[k]);
+    /* no cookie goes along or is taken, and the answer is never read. A browser that cannot finish a fetch while the page closes gets the beacon instead */
+    if (window.Request && 'keepalive' in Request.prototype) fetch(u, { method: 'POST', mode: 'no-cors', credentials: 'omit', keepalive: true, cache: 'no-store', referrerPolicy: 'no-referrer' }).catch(() => {}); else if (navigator.sendBeacon) navigator.sendBeacon(u);
+  }
+  function pump(all) {
+    clearTimeout(timer); timer = 0; if (!seen) return;      // a page opened in the background counts once it is looked at
+    const now = performance.now(); while (sent.length && now - sent[0] > 6e4) sent.shift();
+    try { while (line.length && sent.length < CAP && (all || performance.now() - last >= GAP)) out(line.shift()); } catch (e) { line.length = 0; }
+    if (line.length) timer = setTimeout(pump, sent.length < CAP ? GAP : 5000);
+  }
+  function put(o, first) { if (!ON) return; o.s = window.screen.width; if (navigator.webdriver) o.b = 153; if (first) line.unshift(o); else line.push(o); if (line.length > 30) line.length = 30; if (!timer) timer = setTimeout(pump, 0); }
+  const ev = (p, t, first) => put({ p, t, e: 'true' }, first), once = (p, t, first) => { if (told.has(p)) return; told.add(p); ev(p, t, first); };
+  const game = () => LM.id + '/' + LEVEL[S.lvl], name = () => LM.displayName + ' ' + LV[S.lvl], tenth = n => 'p' + String(Math.floor(10 * n / STAGES.length) * 10).padStart(2, '0');
+  const bucket = (v, B) => B.find(b => v < b[0]);
+  const api = {
+    page() {
+      let r = ''; try { const a = new URL(document.referrer); if (a.host !== location.host) r = a.protocol + '//' + a.host + a.pathname; } catch (e) { /* came straight here */ }
+      /* of the address only the words that say which post a visitor came from; click ids that other sites hang on are left out */
+      const q = [...new URLSearchParams(location.search)].filter(([k, v]) => ['utm_source', 'utm_campaign', 'ref', 'src', 'source', 'campaign'].includes(k) && /^[a-z0-9_.-]{1,30}$/i.test(v)).map(a => a.join('=')).join('&');
+      put({ p: '/landmark/', t: document.title, r, q: q && '?' + q });
+    },
+    visit(back) {
+      if (back) ev('visit/returning', '다시 온 방문'); else ev('visit/new', '처음 온 방문');
+      ev('quality/' + Q.tier, '시작 화질 단계 ' + Q.tier); if (window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches) ev('pwa/standalone', '홈 화면에서 실행');
+    },
+    first() { const k = { intro: 'picker', land: 'land', play: 'game' }[S.phase]; if (k && !api.told) { api.told = true; ev('first/' + k, '첫 화면: ' + { picker: '건물 선택', land: '내 땅', game: '하던 게임' }[k]); } },
+    splash() { once('splash/start', '첫 그림에서 시작 누름'); },
+    pick() { const l = LM; clearTimeout(api.t); api.t = setTimeout(() => { if (LM === l && S.phase === 'intro' && !document.hidden) once('pick/' + l.id, '건물 봄: ' + l.displayName); }, 1500); },
+    level() { once('level/' + game(), '난이도 고름: ' + name()); },
+    start() { told.delete('quit/' + game()); for (const k of ['hint/' + game(), 'zoom/' + game(), 'spot/' + game()]) told.delete(k); ev('start/' + game(), '새로 시작: ' + name()); },
+    resume() { ev('resume/' + game(), '이어하기: ' + name()); },
+    /* n stages are done. The long level goes by tenths */
+    stage(n) { if (S.lvl !== MASTER_LVL) ev('stage/' + game() + '/' + String(n).padStart(2, '0'), n + '단계 완성: ' + name()); else if (tenth(n) !== tenth(n - 1)) ev('stage/' + game() + '/' + tenth(n), +tenth(n).slice(1) + '% 완성: ' + name()); },
+    clear() {
+      ev('clear/' + game(), '완성: ' + name());
+      const l = LEVEL[S.lvl], t = bucket(S.elapsed / 60, [[2, '00-02', '2분 미만'], [5, '02-05', '2~5분'], [10, '05-10', '5~10분'], [20, '10-20', '10~20분'], [40, '20-40', '20~40분'], [Infinity, '40-up', '40분 이상']]), m = bucket(S.miss, [[1, '00', '없음'], [4, '01-03', '1~3번'], [11, '04-10', '4~10번'], [31, '11-30', '11~30번'], [Infinity, '31-up', '31번 이상']]);
+      ev('cleartime/' + l + '/' + t[1], LV[S.lvl] + ' 완성 시간 ' + t[2]); ev('misses/' + l + '/' + m[1], LV[S.lvl] + ' 틀린 횟수 ' + m[2]);
+    },
+    /* once per game in a visit; the mark is lifted when the same game begins anew */
+    quit(all) { if (S.phase !== 'play') return; const k = 'quit/' + game(); if (told.has(k)) return; told.add(k); const m = S.lvl === MASTER_LVL; ev(k + '/' + (m ? tenth(stage) : String(stage + 1).padStart(2, '0')), '그만둠, ' + (m ? +tenth(stage).slice(1) + '%대: ' : stage + 1 + '단계: ') + name(), all); },
+    hint() { once('hint/' + game(), '힌트 씀: ' + name()); }, zoom() { once('zoom/' + game(), '조각 확대: ' + name()); }, spot() { once('spot/' + game(), '자리 보기: ' + name()); },
+    next(yes) { const l = nextAsk.lvl; ev('next/' + (yes ? 'yes/' : 'no/') + LEVEL[l], '다음 난이도 ' + LV[l] + ': ' + (yes ? '할래요' : '안할래요')); },
+    land() { once('land/open', '내 땅 열기'); }, place(id) { once('land/place/' + id, '내 땅에 놓음: ' + of(id)); }, upgrade(id) { const l = LEVEL[[0, 0, 1, 3][bestLookOf(id)]]; once('land/upgrade/' + l, '내 땅 건물이 바뀜: ' + LV[LEVEL.indexOf(l)] + ' 모습'); },
+    story(id) { once('story/open/' + id, '이야기 봄: ' + of(id)); }, all() { once('sheet/open', '전체 목록 열기'); }, mute() { once('sound/off', '소리 끔'); }
+  };
+  const of = id => LANDMARKS.find(l => l.id === id).displayName;
+  if (!ON) { for (const k in api) api[k] = () => {}; return api; }
+  /* a fault in here must never reach the game */
+  for (const k in api) { const f = api[k]; api[k] = (...a) => { try { f(...a); } catch (e) { /* not counted */ } }; }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.abopen,#wMode'); if (b) { if (b.id === 'wMode') once('land/decorate', '꾸미기 열기'); else once('about/open', '정보 열기'); } }, true);
+  const gone = () => { api.quit(true); pump(true); }, look = () => { if (document.visibilityState === 'visible') { seen = true; pump(); } else gone(); };
+  document.addEventListener('visibilitychange', look); window.addEventListener('pagehide', gone); seen = document.visibilityState === 'visible';
+  api.page(); return api;
+})();
+
 /* =========================================================
    5. Boot (keeps a game in progress across page updates)
    ========================================================= */
@@ -11429,7 +11492,7 @@ function start(data) {
   data = data || {};
   { const c = Array.isArray(data.cyc) ? data.cyc : [data.pal, 0]; if (SKY[c[0]]) { cyc.i = S.pal = c[0]; cyc.t = Math.max(0, Math.min(HOLD + BLEND, +c[1] || 0)); } }      // older saves had a fixed sky
   if (data.muted) S.muted = true;
-  turnTip.on = !window.landmarkSplash; readDone(data.done); readLand(data); readMasters(data.masters); readStory(data.story); readPlays(data.plays, +data.at || 0); stampLooks();
+  turnTip.on = !window.landmarkSplash; readDone(data.done); readLand(data); readMasters(data.masters); readStory(data.story); readPlays(data.plays, +data.at || 0); stampLooks(); COUNT.visit(done.size > 0 || landHas() || !!recentSave());
   if (data.model >= 7) LM = LANDMARKS.find(l => l.id === data.lm) || LM;      // older saves are all the first landmark
   cam.theta = LM.view;
   if (LEVELS[data.lvl]) S.lvl = data.lvl;
