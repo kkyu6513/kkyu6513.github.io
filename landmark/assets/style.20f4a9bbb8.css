@@ -975,7 +975,9 @@ html{background:#ffe7b0 linear-gradient(#4fb4f6 50%,#ffe7b0 50%) 0 50%/100% 300%
 .abtext{min-height:0;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:7px;text-align:left;touch-action:pan-y;outline:none}
 .abamb{display:flex;align-items:center;justify-content:center;gap:14px;font-size:16px;color:var(--ink)}
 .abamb .pick{position:relative;flex:0 0 92px;height:40px;display:grid;place-items:center;font-size:16px}
-#abAmb[aria-checked=true]{color:var(--paper-t)}
+#abAmb[aria-checked=true],#abNone[aria-checked=true]{color:var(--paper-t)}
+#abNoneRow[hidden]{display:none}
+#aboutTitle{touch-action:manipulation;-webkit-user-select:none;user-select:none}
 #about p{margin:0;font-size:14px;line-height:1.5;color:var(--ink-2);word-break:keep-all}
 #about p b{color:var(--ink)}
 #about .lic{font-size:13px}

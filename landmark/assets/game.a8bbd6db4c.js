@@ -11443,6 +11443,8 @@ $('landPick').addEventListener('click', () => { if (S.phase === 'land' && World.
 /* ---------- anonymous counting ---------- */
 const COUNT = (() => {
   const TO = 'https://ttukttak.goatcounter.com/count', ON = location.protocol === 'https:' && location.hostname === 'ttukttak.world';
+  /* a device that is not to be counted (the maker's own): the hidden switch in 정보 sets this mark (about.js). Read each time, so it works at once. "저장 데이터 지우기" leaves it alone */
+  const none = () => { try { return localStorage.getItem('landmark.nocount.v1') === '1'; } catch (e) { return false; } };
   const GAP = 350, CAP = 30, LEVEL = ['easy', 'normal', 'hard', 'master'], LV = ['쉬움', '보통', '어려움', '장인'];      // the server takes 4 a second; after CAP in a minute the rest waits
   const line = [], sent = [], told = new Set(); let timer = 0, last = -1e9, seen = false;
   function out(o) {
@@ -11452,12 +11454,12 @@ const COUNT = (() => {
     if (window.Request && 'keepalive' in Request.prototype) fetch(u, { method: 'POST', mode: 'no-cors', credentials: 'omit', keepalive: true, cache: 'no-store', referrerPolicy: 'no-referrer' }).catch(() => {}); else if (navigator.sendBeacon) navigator.sendBeacon(u);
   }
   function pump(all) {
-    clearTimeout(timer); timer = 0; if (!seen) return;      // a page opened in the background counts once it is looked at
+    clearTimeout(timer); timer = 0; if (none()) line.length = 0; if (!seen) return;      // a page opened in the background counts once it is looked at
     const now = performance.now(); while (sent.length && now - sent[0] > 6e4) sent.shift();
     try { while (line.length && sent.length < CAP && (all || performance.now() - last >= GAP)) out(line.shift()); } catch (e) { line.length = 0; }
     if (line.length) timer = setTimeout(pump, sent.length < CAP ? GAP : 5000);
   }
-  function put(o, first) { if (!ON) return; o.s = window.screen.width; if (navigator.webdriver) o.b = 153; if (first) line.unshift(o); else line.push(o); if (line.length > 30) line.length = 30; if (!timer) timer = setTimeout(pump, 0); }
+  function put(o, first) { if (!ON || none()) return; o.s = window.screen.width; if (navigator.webdriver) o.b = 153; if (first) line.unshift(o); else line.push(o); if (line.length > 30) line.length = 30; if (!timer) timer = setTimeout(pump, 0); }
   const ev = (p, t, first) => put({ p, t, e: 'true' }, first), once = (p, t, first) => { if (told.has(p)) return; told.add(p); ev(p, t, first); };
   const game = () => LM.id + '/' + LEVEL[S.lvl], name = () => LM.displayName + ' ' + LV[S.lvl], tenth = n => 'p' + String(Math.floor(10 * n / STAGES.length) * 10).padStart(2, '0');
   const bucket = (v, B) => B.find(b => v < b[0]);
