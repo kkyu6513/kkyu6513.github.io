@@ -11,7 +11,8 @@
   const ncRow = () => { const on = nc(), b = $('abNone'); if (on) $('abNoneRow').hidden = false; b.setAttribute('aria-checked', on); b.dataset.c = on ? 'olive' : 'cream'; b.lastChild.data = on ? '켜짐' : '꺼짐'; };
   const ncSet = on => { try { if (on) localStorage.setItem(NC, '1'); else localStorage.removeItem(NC); } catch (e) { /* private mode: the row shows what is really kept */ } $('abNoneRow').hidden = false; ncRow(); if (host.kit) host.kit.dressIn(box); };
   $('abNone').addEventListener('click', () => ncSet(!nc()));
-  $('aboutTitle').addEventListener('click', () => { const t = performance.now(); taps = taps.filter(x => t - x < 4000); taps.push(t); if (taps.length >= 7) { taps = []; ncSet(true); } });
+  /* the finger coming up is counted, not the click: a phone may swallow clicks that follow each other quickly */
+  $('aboutTitle').addEventListener('pointerup', () => { const t = performance.now(); taps = taps.filter(x => t - x < 8000); taps.push(t); if (taps.length >= 7) { taps = []; ncSet(true); } });
   const show = q => { amb(); ncRow(); main.hidden = q; ask.hidden = !q; box.setAttribute('aria-labelledby', q ? 'aboutAskTitle' : 'aboutTitle'); if (host.kit) host.kit.dressIn(box); (q ? $('aboutKeep') : $('aboutClose')).focus({ preventScroll: true }); };
   const open = () => { back = document.activeElement; taps = []; $('abNoneRow').hidden = true; box.hidden = false; show(false); box.querySelector('.abtext').scrollTop = 0; };
   const close = () => { box.hidden = true; if (back) back.focus({ preventScroll: true }); };

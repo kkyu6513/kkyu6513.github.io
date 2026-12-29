@@ -977,7 +977,9 @@ html{background:#ffe7b0 linear-gradient(#4fb4f6 50%,#ffe7b0 50%) 0 50%/100% 300%
 .abamb .pick{position:relative;flex:0 0 92px;height:40px;display:grid;place-items:center;font-size:16px}
 #abAmb[aria-checked=true],#abNone[aria-checked=true]{color:var(--paper-t)}
 #abNoneRow[hidden]{display:none}
-#aboutTitle{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#aboutTitle{position:relative;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#aboutTitle::after{content:'';position:absolute;inset:-15px -100px -9px}      /* a wide strip along the top of the paper, easy to hit */
+.abamb span{white-space:nowrap}
 #about p{margin:0;font-size:14px;line-height:1.5;color:var(--ink-2);word-break:keep-all}
 #about p b{color:var(--ink)}
 #about .lic{font-size:13px}
